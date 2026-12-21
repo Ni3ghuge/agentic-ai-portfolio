@@ -27,6 +27,10 @@ class Settings(BaseSettings):
     azure_openai_deployment: str = ""
     azure_openai_api_version: str = "2024-10-21"
 
+    # US dollars per million tokens, used for the cost estimate. Update when the model changes.
+    llm_price_input: float = 0.15
+    llm_price_output: float = 0.60
+
     # Local, free embedding + reranking models (ONNX, no GPU needed).
     embedding_model: str = "BAAI/bge-small-en-v1.5"
     reranker_model: str = "Xenova/ms-marco-MiniLM-L-6-v2"

@@ -3,9 +3,11 @@
 import asyncio
 import json
 import logging
+import time
 import uuid
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
+from dataclasses import asdict
 from pathlib import Path
 from typing import Literal
 
@@ -22,7 +24,11 @@ from app.agent.tool_agent import TOOLS, tool_agent_events
 from app.config import get_settings
 from app.deps import SAMPLE_DOCS_DIR, get_store, sales_db_path
 from app.eval.suites import run_suite
+from app.guardrails import check_input
+from app.lab.experiment import run_experiment, run_faithfulness
+from app.lab.search import LabConfig
 from app.llm import LLMNotConfigured, llm_status
+from app.monitor import record_request, report
 from app.rag.chunking import chunk_document
 from app.rag.loaders import UnsupportedFile, load_text
 from app.rag.pipeline import rag_events
@@ -67,16 +73,33 @@ def sse(event: dict) -> str:
     return f"data: {json.dumps(event, default=str)}\n\n"
 
 
-def sse_response(events: AsyncIterator[dict]) -> StreamingResponse:
+async def guarded(text: str, run: Callable[[str], AsyncIterator[dict]]) -> AsyncIterator[dict]:
+    """Check the input first; the agent only ever sees the text with personal data masked."""
+    result = await check_input(text)
+    if result.blocked_by:
+        yield {"type": "error", "status": "blocked", "message": f"Blocked by the guardrails: {result.reason}"}
+        return
+    async for event in run(result.text):
+        yield event
+
+
+def sse_response(route: str, events: AsyncIterator[dict]) -> StreamingResponse:
     async def body():
-        try:
-            async for event in events:
-                yield sse(event)
-        except LLMNotConfigured as exc:
-            yield sse({"type": "error", "message": str(exc)})
-        except Exception as exc:  # surface errors to the UI instead of a dropped stream
-            log.exception("Stream failed")
-            yield sse({"type": "error", "message": f"{type(exc).__name__}: {exc}"})
+        with record_request(route) as record:
+            status = "ok"
+            try:
+                async for event in events:
+                    if event["type"] == "error":
+                        status = event.get("status", "error")
+                    yield sse(event)
+            except LLMNotConfigured as exc:
+                status = "error"
+                yield sse({"type": "error", "message": str(exc)})
+            except Exception as exc:  # surface errors to the UI instead of a dropped stream
+                status = "error"
+                log.exception("Stream failed")
+                yield sse({"type": "error", "message": f"{type(exc).__name__}: {exc}"})
+            record.status = status
 
     return StreamingResponse(
         body(),
@@ -143,7 +166,7 @@ def reset_documents() -> dict:
 
 @app.post("/rag/query")
 async def rag_query(req: QueryRequest) -> StreamingResponse:
-    return sse_response(rag_events(req.question, req.top_k))
+    return sse_response("RAG Lab", guarded(req.question, lambda q: rag_events(q, req.top_k)))
 
 
 # ---------------------------------------------------------------- Agent
@@ -186,13 +209,13 @@ async def agent_events(graph_input, thread_id: str) -> AsyncIterator[dict]:
 
 @app.post("/agent/run")
 async def agent_run(req: AgentRunRequest) -> StreamingResponse:
-    return sse_response(agent_events({"question": req.question}, str(uuid.uuid4())))
+    return sse_response("Agent Studio", guarded(req.question, lambda q: agent_events({"question": q}, str(uuid.uuid4()))))
 
 
 @app.post("/agent/resume")
 async def agent_resume(req: AgentResumeRequest) -> StreamingResponse:
     resume = Command(resume={"approved": req.approved, "edits": req.edits or {}})
-    return sse_response(agent_events(resume, req.thread_id))
+    return sse_response("Agent Studio (approval)", agent_events(resume, req.thread_id))
 
 
 @app.get("/agent/mermaid")
@@ -215,17 +238,47 @@ def list_tools() -> dict:
 
 @app.post("/tools/chat")
 async def tools_chat(req: ToolChatRequest) -> StreamingResponse:
-    return sse_response(tool_agent_events(req.message, req.thread_id))
+    return sse_response("Tool Calling", guarded(req.message, lambda q: tool_agent_events(q, req.thread_id)))
 
 
 # ---------------------------------------------------------------- Evaluation
 class EvalRequest(BaseModel):
-    suite: Literal["retrieval", "routing", "sql", "answers"]
+    suite: Literal["retrieval", "routing", "sql", "answers", "guardrails"]
 
 
 @app.post("/eval/run")
 async def eval_run(req: EvalRequest) -> StreamingResponse:
-    return sse_response(run_suite(req.suite))
+    return sse_response(f"Evaluation: {req.suite}", run_suite(req.suite))
+
+
+# ---------------------------------------------------------------- Experiment lab
+@app.post("/lab/run")
+async def lab_run(cfg: LabConfig) -> StreamingResponse:
+    return sse_response("Experiment Lab", run_experiment(cfg))
+
+
+@app.post("/lab/faithfulness")
+async def lab_faithfulness(cfg: LabConfig) -> StreamingResponse:
+    return sse_response("Experiment Lab: faithfulness", run_faithfulness(cfg))
+
+
+# ---------------------------------------------------------------- Guardrails and monitoring
+class GuardRequest(BaseModel):
+    text: str = Field(min_length=1, max_length=1000)
+
+
+@app.post("/guard/check")
+async def guard_check(req: GuardRequest) -> dict:
+    with record_request("Guardrails") as record:
+        start = time.perf_counter()
+        result = await check_input(req.text)
+        record.status = "blocked" if result.blocked_by else "ok"
+    return {**asdict(result), "ms": round((time.perf_counter() - start) * 1000)}
+
+
+@app.get("/monitor")
+def monitor() -> dict:
+    return report()
 
 
 @app.get("/sql/schema")

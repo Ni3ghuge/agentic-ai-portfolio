@@ -5,9 +5,12 @@ A working showcase of production GenAI patterns: **hybrid RAG**, a **LangGraph m
 | Page | What it shows |
 |---|---|
 | **RAG Lab** | Query embedding → vector search (Chroma/HNSW) + BM25 → Reciprocal Rank Fusion → cross-encoder rerank → cited answer. Every step is visible with scores and latency. |
+| **RAG Experiment Lab** | Compare 6 chunking methods, 4 search methods, query rewriting, fusion and reranking on 31 fixed questions: context recall and precision, MRR, faithfulness, speed. |
 | **Agent Studio** | A live LangGraph execution graph: router, docs RAG, Text-to-SQL with validator and retry loop, ticket creation that pauses for approval, per-node trace (ms, tokens). |
 | **Tool Calling** | An agent where the LLM chooses its own tools (policy search, order lookup, read-only SQL), with a step limit and chat memory. |
-| **Evaluation** | Retrieval, routing, Text-to-SQL and answer tests on a fixed question set, plus a comparison of four search methods. |
+| **Evaluation** | Retrieval, routing, Text-to-SQL, answer and guardrail tests on a fixed question set, plus a comparison of four search methods. |
+| **Guardrails** | Masks personal data and blocks prompt injection with rules plus an LLM check, before any agent runs. |
+| **Monitoring** | Time (p50/p95), tokens, estimated cost and status of each request. |
 | **DevOps & Deploy** | Git, Docker and Azure runbook with explanations, plus live GitHub commits and CI runs. |
 | **Study Mode** | Interview flashcards linked to the code, and a chunking visualizer. |
 
@@ -23,7 +26,8 @@ Next.js server ── /api/backend/* reverse proxy (no CORS, API stays private)
 FastAPI (async) ── /rag/*   hybrid retrieval pipeline
    │            ├─ /agent/* LangGraph workflow + MemorySaver checkpointer
    │            ├─ /tools/* tool-calling agent (the LLM picks the tools)
-   │            └─ /eval/*  evaluation suites
+   │            ├─ /eval/*  evaluation suites
+   │            └─ /lab/*   RAG experiments
    ▼
 LLM: Groq (gpt-oss-120b) → fallback OpenAI / Azure OpenAI
 Embeddings: bge-small (ONNX, local) · Reranker: ms-marco MiniLM cross-encoder
@@ -84,13 +88,16 @@ backend/
     main.py            FastAPI routes, SSE streaming
     config.py          settings from environment variables
     llm.py             provider fallback chain
+    guardrails.py      input checks: personal data, prompt injection
+    monitor.py         time, tokens and cost per request
     rag/               chunking, embeddings/reranker, Chroma + BM25 store, hybrid retriever, pipeline
     agent/             LangGraph workflow, tool-calling agent, SQL safety, demo DB seed
+    lab/               experiment lab: chunkers, configurable search, metrics, documents and questions
     eval/              question set, metrics, evaluation suites, command-line runner
     data/sample_docs/  fictional company policies
   tests/               unit tests + agent workflow tests
 frontend/
-  src/app/             pages (rag, agent, tools, eval, devops, study) + API routes (proxy, github)
+  src/app/             pages (rag, lab, agent, tools, eval, guardrails, monitoring, devops, study) + API routes (proxy, github)
   src/components/      AgentGraph (live SVG), Sidebar, HealthBadge
   src/lib/             SSE client, flashcards, runbook, profile
 docs/                  Azure deployment guide

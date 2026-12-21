@@ -14,7 +14,8 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 # 2) Download the embedding + reranker models at build time, so containers start fast.
 RUN python -c "from fastembed import TextEmbedding; TextEmbedding('BAAI/bge-small-en-v1.5', cache_dir='/app/models')" \
- && python -c "from fastembed.rerank.cross_encoder import TextCrossEncoder; TextCrossEncoder('Xenova/ms-marco-MiniLM-L-6-v2', cache_dir='/app/models')"
+ && python -c "from fastembed.rerank.cross_encoder import TextCrossEncoder; TextCrossEncoder('Xenova/ms-marco-MiniLM-L-6-v2', cache_dir='/app/models')" \
+ && python -c "from fastembed import TextEmbedding, LateInteractionTextEmbedding as L; TextEmbedding('BAAI/bge-base-en-v1.5', cache_dir='/app/models'); L('answerdotai/answerai-colbert-small-v1', cache_dir='/app/models')"
 
 # 3) Application code (changes most often, so it goes last).
 COPY app ./app

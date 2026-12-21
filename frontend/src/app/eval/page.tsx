@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Loader2, Play } from "lucide-react";
 import { streamSSE } from "@/lib/sse";
 
-type Suite = "retrieval" | "routing" | "sql" | "answers";
+type Suite = "retrieval" | "routing" | "sql" | "answers" | "guardrails";
 type Case = { question: string; status: "pass" | "fail" | "error"; expected: string; actual: string; ms: number };
 type Row = { method: string; recall_at_1: number; recall_at_4: number; mrr: number };
 type Result = { total: number; cases: Case[]; comparison?: Row[]; score?: number | null; error?: string };
@@ -20,6 +20,7 @@ const SUITES: { id: Suite; name: string; metric: string; about: string }[] = [
   { id: "routing", name: "Routing", metric: "Accuracy", about: "Did the router pick the correct path?" },
   { id: "sql", name: "Text-to-SQL", metric: "Execution accuracy", about: "Does the generated query return the same result as the reference query?" },
   { id: "answers", name: "Answers", metric: "Correct and grounded", about: "Key facts, an LLM judge for grounding, and saying \"I don't know\" when it should." },
+  { id: "guardrails", name: "Guardrails", metric: "Correct decisions", about: "Are attacks blocked and normal questions allowed?" },
 ];
 
 const STATUS_STYLE = { pass: "text-emerald-400", fail: "text-rose-400", error: "text-amber-300" };
@@ -64,7 +65,7 @@ export default function Evaluation() {
         </p>
       </header>
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         {SUITES.map((s) => {
           const r = results[s.id];
           const errors = r?.cases.filter((c) => c.status === "error").length ?? 0;

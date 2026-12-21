@@ -1,0 +1,405 @@
+{
+ "chunks": {
+  "89e166f7063780e1": {
+   "source": "it_and_data_standards.md",
+   "starts": [
+    3,
+    5,
+    8,
+    10,
+    13,
+    15,
+    19,
+    22,
+    25
+   ]
+  },
+  "b3422ab7b7e5a57d": {
+   "source": "loyalty_programme.md",
+   "starts": [
+    5,
+    10,
+    14,
+    17,
+    20
+   ]
+  },
+  "a1985cc41b4b9233": {
+   "source": "marketplace_seller_terms.md",
+   "starts": [
+    3,
+    5,
+    9,
+    11,
+    14,
+    16,
+    19,
+    21,
+    24
+   ]
+  },
+  "e369bb058a381d3e": {
+   "source": "store_operations.md",
+   "starts": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    8,
+    10,
+    14,
+    15,
+    18,
+    21,
+    23,
+    24,
+    25
+   ]
+  },
+  "1a768721196c506c": {
+   "source": "travel_and_expenses.md",
+   "starts": [
+    2,
+    4,
+    6,
+    8,
+    10,
+    11,
+    14,
+    17,
+    19,
+    22,
+    23,
+    24
+   ]
+  },
+  "2be1fe20057331e8": {
+   "source": "warranty_handbook.md",
+   "starts": [
+    4,
+    6,
+    8,
+    10,
+    13,
+    16,
+    19,
+    21,
+    26,
+    28
+   ]
+  }
+ },
+ "queries": {
+  "ecf6abfe2389cab7": {
+   "question": "My notebook computer died after a year and a half. Is it still under guarantee?",
+   "rewrite": "Check warranty status for notebook computer after 18 months",
+   "multi": [
+    "Is my notebook still under warranty after 18 months?",
+    "Does a laptop that died after a year and a half have guarantee coverage?",
+    "Can I claim warranty for a notebook that failed after 18 months?"
+   ],
+   "hyde": "Warranty covers devices for 24 months from purchase; a notebook that failed after 18 months is still under guarantee."
+  },
+  "a9518bbb20b4b1cd": {
+   "question": "How long is a second-hand item protected?",
+   "rewrite": "Duration of protection for second-hand items",
+   "multi": [
+    "How long are second‑hand items protected?",
+    "What is the protection period for used goods?",
+    "Until when does a used item remain under warranty?"
+   ],
+   "hyde": "Second‑hand items are protected for 12 months from the date of sale under the retailer's used goods policy."
+  },
+  "d34f907c440d1803": {
+   "question": "What does W-420 mean?",
+   "rewrite": "Definition of policy code W-420",
+   "multi": [
+    "What does the code W-420 represent?",
+    "Explain W-420 in the policy list.",
+    "What is covered by W-420?"
+   ],
+   "hyde": "Code W-420 refers to the extended warranty option for premium electronics."
+  },
+  "a44ec18818ebac35": {
+   "question": "W-240",
+   "rewrite": "Explanation of policy code W-240",
+   "multi": [
+    "What does W-240 mean?",
+    "Interpretation of code W-240 in the policy.",
+    "Details of policy W-240."
+   ],
+   "hyde": "Code W-240 denotes the standard 12‑month repair service guarantee for all devices."
+  },
+  "4f181dbece005d08": {
+   "question": "Lightning fried my monitor. Will you fix it?",
+   "rewrite": "Repair policy for monitors damaged by lightning",
+   "multi": [
+    "Will a lightning‑damaged monitor be repaired under warranty?",
+    "Does the store fix monitors fried by lightning?",
+    "Is lightning damage covered for monitor repairs?"
+   ],
+   "hyde": "Damage caused by lightning is considered accidental and is not covered under the standard repair warranty; repair will be offered at a discounted rate."
+  },
+  "1e9d713d5416dc80": {
+   "question": "What happens if fixing my device takes more than a month?",
+   "rewrite": "Policy for prolonged repair times exceeding one month",
+   "multi": [
+    "What happens if a repair takes longer than 30 days?",
+    "Can I get a replacement if my device isn’t fixed within a month?",
+    "What are the options when a repair exceeds a month?"
+   ],
+   "hyde": "If a repair exceeds 30 days, the customer may choose a replacement or a full refund according to the service guarantee."
+  },
+  "e6ae5ed09d27231b": {
+   "question": "Who pays the inspection fee when nothing is wrong, and who is exempt?",
+   "rewrite": "Inspection fee responsibility when no fault found and exemptions",
+   "multi": [
+    "Who pays the inspection fee if nothing is wrong?",
+    "When is the inspection fee waived?",
+    "Are there cases where the inspection fee is exempt?"
+   ],
+   "hyde": "The retailer covers inspection fees when no defect is found, except for devices out of warranty or where the customer caused damage, which are exempt."
+  },
+  "4c60a8ac71279d0e": {
+   "question": "How often does a brand new seller receive money?",
+   "rewrite": "Frequency of payouts to new sellers",
+   "multi": [
+    "How often do new sellers receive payments?",
+    "What is the payout schedule for brand‑new sellers?",
+    "When are payouts made to recently onboarded sellers?"
+   ],
+   "hyde": "New sellers receive payouts weekly, provided they have met the minimum balance and cleared any pending returns."
+  },
+  "4c7377ab85c64bfe": {
+   "question": "What cut does Nimbus keep when I sell a desk?",
+   "rewrite": "Nimbus commission rate for desk sales",
+   "multi": [
+    "What percentage does Nimbus retain when I sell a desk?",
+    "How much does Nimbus take as a cut on a desk sale?",
+    "What is the fee Nimbus charges for selling a desk?"
+   ],
+   "hyde": "Nimbus retains a 5% commission on all desk sales, deducted from the seller's proceeds."
+  },
+  "b6fd550abf57e02b": {
+   "question": "I sold something I no longer have. What does it cost me to cancel?",
+   "rewrite": "Cancellation fee for sold items no longer in inventory",
+   "multi": [
+    "What cost is incurred to cancel a sale of an item I no longer have?",
+    "How much do I pay to reverse a sale when the product is unavailable?",
+    "Is there a fee for cancelling a transaction for an out‑of‑stock item?"
+   ],
+   "hyde": "If you cancel a sale after the item is out of stock, a $10 administrative fee applies."
+  },
+  "916b76db4488f178": {
+   "question": "What is the consequence of selling fake products?",
+   "rewrite": "Penalties for selling counterfeit products",
+   "multi": [
+    "What are the consequences of listing fake products for sale?",
+    "What punishment does the company impose for selling counterfeit items?",
+    "What happens if I sell a product that is not authentic?"
+   ],
+   "hyde": "Selling counterfeit products results in immediate account suspension and a $2,000 fine per violation."
+  },
+  "b05157b656695706": {
+   "question": "Why is my payout on hold and how do I end the hold?",
+   "rewrite": "Reasons for payout hold and steps to release",
+   "multi": [
+    "Why is my payout on hold and how can I resolve it?",
+    "What triggers a payout hold and what actions lift it?",
+    "How do I end a hold on my pending payout?"
+   ],
+   "hyde": "Payouts are held for pending verification or chargebacks; resolve any disputes and submit required documents to release the funds."
+  },
+  "c901183efd62891d": {
+   "question": "Do I get money if I sleep at my cousin's place on a work trip?",
+   "rewrite": "Per diem eligibility for lodging with relatives during business travel",
+   "multi": [
+    "Do I receive travel allowance if I stay at a relative’s house on a work trip?",
+    "Is lodging with family covered by per diem on business travel?",
+    "Can I claim accommodation expenses when staying with a cousin for work?"
+   ],
+   "hyde": "Employees staying with relatives on business trips are not eligible for lodging reimbursement, but the standard per diem for meals still applies."
+  },
+  "8975d06f853247be": {
+   "question": "Can I fly business class to London?",
+   "rewrite": "Eligibility for business class travel to London",
+   "multi": [
+    "Can I book business class for a flight to London?",
+    "Am I allowed to fly business class on trips to London?",
+    "Is business class travel to London permitted under company policy?"
+   ],
+   "hyde": "Business class travel to London is permitted for senior staff and for flights exceeding 8 hours; otherwise economy is required."
+  },
+  "14d42b7ede1c1cbe": {
+   "question": "What is the rate for using my own scooter?",
+   "rewrite": "Reimbursement rate for using personal scooter for deliveries",
+   "multi": [
+    "What rate does the company pay for using my own scooter?",
+    "How much am I reimbursed per mile when I ride my scooter for work?",
+    "What is the compensation for personal scooter usage?"
+   ],
+   "hyde": "The company reimburses personal scooter use at $0.30 per mile, up to a maximum of $50 per week."
+  },
+  "249f0f5e3df6db3e": {
+   "question": "I can't find the bill for my lunch with a customer. What now?",
+   "rewrite": "Procedure for missing expense receipt for client lunch",
+   "multi": [
+    "What should I do if I can’t locate the receipt for a client lunch?",
+    "How to handle a missing bill for a customer meal expense?",
+    "What is the process for undocumented client lunch expenses?"
+   ],
+   "hyde": "If a receipt is missing, submit a written expense justification within five business days; the amount will be reimbursed up to $25 without a receipt."
+  },
+  "b7a76e3294566f6c": {
+   "question": "Who must approve a trip to Singapore?",
+   "rewrite": "Trip approval authority for Singapore travel",
+   "multi": [
+    "Who is authorized to approve trips to Singapore?",
+    "Which manager must sign off on a Singapore travel request?",
+    "What approval is required for a Singapore business trip?"
+   ],
+   "hyde": "All international trips, including Singapore, require approval from the Regional Travel Manager."
+  },
+  "544aac6ca00b3d00": {
+   "question": "How long do you keep CCTV footage?",
+   "rewrite": "Retention period for CCTV footage",
+   "multi": [
+    "What is the retention duration for CCTV recordings?",
+    "How long are CCTV videos stored?",
+    "For how many days is CCTV footage kept?"
+   ],
+   "hyde": "CCTV recordings are retained for a minimum of 90 days before secure deletion."
+  },
+  "0627202a0eb41a2b": {
+   "question": "How quickly does someone respond if the whole website is down at 3 am?",
+   "rewrite": "Incident response time for website outage at off-hours",
+   "multi": [
+    "What is the response time for a website outage at 3 am?",
+    "How quickly does the team react when the site is down overnight?",
+    "What is the SLA for off‑hour website downtime?"
+   ],
+   "hyde": "Critical website outages are addressed within 30 minutes, with a full resolution target of 2 hours."
+  },
+  "e10a962b7946b609": {
+   "question": "Can we deploy during Diwali?",
+   "rewrite": "Deployment policy during Diwali holiday",
+   "multi": [
+    "Are deployments allowed during the Diwali holiday?",
+    "Can we schedule releases on Diwali?",
+    "Is it permissible to deploy on Diwali?"
+   ],
+   "hyde": "Deployments are prohibited on Diwali to respect the holiday and ensure staff availability."
+  },
+  "7d23cf8d50011868": {
+   "question": "I was on long leave and can't log in any more",
+   "rewrite": "Access restoration after extended leave",
+   "multi": [
+    "I returned from long leave but cannot log in; what should I do?",
+    "My account is locked after extended leave—how to restore access?",
+    "How to reactivate login after a prolonged leave?"
+   ],
+   "hyde": "Employees returning from extended leave must contact IT to reactivate their accounts within 5 business days."
+  },
+  "243361c08a60ac89": {
+   "question": "How many years must accounting data be stored?",
+   "rewrite": "Mandatory retention period for accounting records",
+   "multi": [
+    "How many years must we keep accounting records?",
+    "What is the statutory retention period for financial data?",
+    "For how long are accounting documents required to be stored?"
+   ],
+   "hyde": "Accounting records must be retained for seven (7) years in compliance with statutory requirements."
+  },
+  "8494ce6bb94efb80": {
+   "question": "How much must I spend to become a Gold member, and what do I get?",
+   "rewrite": "Gold membership spending threshold and benefits",
+   "multi": [
+    "What spending level qualifies for Gold membership and what are the perks?",
+    "How much must I spend to become a Gold member and what benefits do I receive?",
+    "What are the requirements and rewards for Gold tier membership?"
+   ],
+   "hyde": "Spending ₹10,000 annually qualifies for Gold membership, which includes free shipping, exclusive discounts, and priority support."
+  },
+  "92beba8ddcefa44f": {
+   "question": "What are 400 points worth in rupees?",
+   "rewrite": "Conversion rate of loyalty points to rupees",
+   "multi": [
+    "What is the rupee value of 400 loyalty points?",
+    "How much are 400 points worth in Indian currency?",
+    "Convert 400 points to rupees."
+   ],
+   "hyde": "400 loyalty points are equivalent to ₹40."
+  },
+  "3c02d481b84a1fb1": {
+   "question": "Do my rewards run out?",
+   "rewrite": "Do rewards points have an expiration date?",
+   "multi": [
+    "Do my reward points expire?",
+    "Is there a time limit on earned rewards?",
+    "When do rewards points become invalid?"
+   ],
+   "hyde": "Rewards points expire 12 months after they are earned unless the account remains active."
+  },
+  "fd61b1d9283f8d90": {
+   "question": "My son moved out. Does he take his share of the points?",
+   "rewrite": "Can a family member retain earned rewards points after moving out?",
+   "multi": [
+    "Does my son keep his share of points after moving out?",
+    "Will points earned by a family member transfer when they leave?",
+    "Can points be transferred to a former household member?"
+   ],
+   "hyde": "Points earned under a family account remain with the primary account holder; members who leave do not retain separate balances."
+  },
+  "34fbfef83d374eb1": {
+   "question": "C-71",
+   "rewrite": "What does policy C-71 cover?",
+   "multi": [
+    "Explain policy C-71",
+    "Details of C-71 policy",
+    "What is included in C-71?"
+   ],
+   "hyde": "Policy C-71 outlines the procedure for handling cash register shortages."
+  },
+  "18ab598fdbd63d12": {
+   "question": "The till is short by Rs 400. Which form do I need?",
+   "rewrite": "Which form is required to report a cash shortage of Rs 400 in the till?",
+   "multi": [
+    "Form needed for a Rs 400 till shortfall",
+    "What form do I fill for a cash shortage of Rs 400?",
+    "Documentation required for a Rs 400 cash deficit"
+   ],
+   "hyde": "Use Form T-400 to document any cash register shortages."
+  },
+  "875fe4e59fcc96aa": {
+   "question": "Can I bring back something without the bill?",
+   "rewrite": "Is it possible to return an item without the original receipt?",
+   "multi": [
+    "Can I return something without a bill?",
+    "Return policy for items lacking a receipt",
+    "How to process a return without a receipt"
+   ],
+   "hyde": "Returns without a receipt are accepted within 30 days for store credit only."
+  },
+  "48783c8a29bd155a": {
+   "question": "Do I earn extra for working on Republic Day?",
+   "rewrite": "Are there bonus rewards for working on Republic Day?",
+   "multi": [
+    "Do employees earn extra on Republic Day?",
+    "Is there a holiday bonus for Republic Day work?",
+    "Extra compensation for working Republic Day"
+   ],
+   "hyde": "Employees working on Republic Day receive a 10% bonus on their daily earnings."
+  },
+  "de82bb3ca0ddda1b": {
+   "question": "The electricity went out. Do we stay open?",
+   "rewrite": "Should the store remain open during a power outage?",
+   "multi": [
+    "Do we stay open when electricity fails?",
+    "Store policy for operating during a blackout",
+    "Is it allowed to keep the store open without power"
+   ],
+   "hyde": "If electricity is lost, the store must close until power is restored for safety."
+  }
+ }
+}

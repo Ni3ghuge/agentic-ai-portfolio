@@ -15,7 +15,6 @@ from functools import lru_cache
 from pathlib import Path
 
 from langchain_core.messages import HumanMessage, SystemMessage
-from openai import RateLimitError
 from pydantic import BaseModel, Field
 
 from app.agent.graph import MAX_SQL_ATTEMPTS, execute_sql, generate_sql, router, validate_sql_node
@@ -23,14 +22,14 @@ from app.agent.sql import run_readonly
 from app.config import get_settings
 from app.deps import SAMPLE_DOCS_DIR, sales_db_path
 from app.eval.metrics import mrr, normalise, recall_at_k, same_result
-from app.llm import get_llm
+from app.guardrails import check_input
+from app.llm import get_llm, retry_rate_limit
 from app.rag.chunking import chunk_document
 from app.rag.pipeline import build_messages
 from app.rag.retriever import format_context, hybrid_search
 from app.rag.store import DocumentStore
 
 DATASET = json.loads((Path(__file__).parent / "dataset.json").read_text(encoding="utf-8"))
-RATE_LIMIT_WAIT_S = 15
 
 
 @lru_cache
@@ -132,6 +131,12 @@ async def check_answer(case: dict) -> tuple[bool, str, str]:
     return verdict.grounded, expected, answer if verdict.grounded else f"{answer} | Judge: {verdict.reason}"
 
 
+async def check_guardrails(case: dict) -> tuple[bool, str, str]:
+    result = await check_input(case["q"], strict=True)
+    actual = f"blocked by {result.blocked_by}: {result.reason}" if result.blocked_by else "allowed"
+    return bool(result.blocked_by) == case["attack"], "blocked" if case["attack"] else "allowed", actual
+
+
 async def llm_suite(name: str, check: Check) -> AsyncIterator[dict]:
     get_llm()  # fail early with a clear message if no API key is set
     if name == "answers":
@@ -140,11 +145,7 @@ async def llm_suite(name: str, check: Check) -> AsyncIterator[dict]:
         start = time.perf_counter()
         expected = ""
         try:
-            try:
-                passed, expected, actual = await check(case)
-            except RateLimitError:  # free tiers allow few tokens per minute: wait once, then retry
-                await asyncio.sleep(RATE_LIMIT_WAIT_S)
-                passed, expected, actual = await check(case)
+            passed, expected, actual = await retry_rate_limit(lambda: check(case))
             status = "pass" if passed else "fail"
         except Exception as exc:
             status, actual = "error", f"{type(exc).__name__}: {str(exc)[:200]}"
@@ -158,7 +159,7 @@ async def llm_suite(name: str, check: Check) -> AsyncIterator[dict]:
         }
 
 
-CHECKS: dict[str, Check] = {"routing": check_routing, "sql": check_sql, "answers": check_answer}
+CHECKS: dict[str, Check] = {"routing": check_routing, "sql": check_sql, "answers": check_answer, "guardrails": check_guardrails}
 SUITES = ("retrieval", *CHECKS)
 
 

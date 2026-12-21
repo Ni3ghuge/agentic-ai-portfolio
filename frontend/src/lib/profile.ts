@@ -17,6 +17,12 @@ export const projects = [
     tags: ["ChromaDB", "bge embeddings", "BM25", "RRF", "Reranker", "SSE streaming"],
   },
   {
+    name: "RAG Experiment Lab",
+    href: "/lab",
+    summary: "Change chunking, search, query rewriting or reranking from a dropdown and measure the effect on the same 31 questions.",
+    tags: ["6 chunkers", "ColBERT", "HyDE", "Context precision", "Faithfulness"],
+  },
+  {
     name: "Agent Studio",
     href: "/agent",
     summary: "LangGraph agent with a router, self-correcting Text-to-SQL, document retrieval and a human-in-the-loop approval step before any write action.",
@@ -31,8 +37,20 @@ export const projects = [
   {
     name: "Evaluation",
     href: "/eval",
-    summary: "Separate tests for retrieval, routing, Text-to-SQL and answers, with a side-by-side comparison of four search methods.",
+    summary: "Separate tests for retrieval, routing, Text-to-SQL, answers and guardrails, with a side-by-side comparison of four search methods.",
     tags: ["Recall@K", "MRR", "Execution accuracy", "LLM judge"],
+  },
+  {
+    name: "Guardrails",
+    href: "/guardrails",
+    summary: "Personal data is masked, and prompt injection is stopped by rules plus an LLM check, before any agent sees the question.",
+    tags: ["PII masking", "Prompt injection", "Two layers"],
+  },
+  {
+    name: "Monitoring",
+    href: "/monitoring",
+    summary: "Time, tokens, estimated cost and status for every request, with each LLM call listed.",
+    tags: ["p50 / p95", "Token cost", "Callbacks"],
   },
   {
     name: "DevOps & Deploy",
