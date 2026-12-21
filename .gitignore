@@ -1,0 +1,26 @@
+# Secrets: never commit
+.env
+.env.local
+*.env
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+backend/data/
+backend/models/
+
+# Node / Next.js
+node_modules/
+.next/
+*.tsbuildinfo
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+
+# Private notes
+docs/DEMO_SCRIPT.md
+rag.py

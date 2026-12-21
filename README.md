@@ -1,0 +1,100 @@
+# Agentic AI Portfolio
+
+A working showcase of production GenAI patterns: **hybrid RAG**, a **LangGraph multi-route agent** with self-correcting Text-to-SQL and **human-in-the-loop approval**, streamed live to a **Next.js + TypeScript** UI, containerised with **Docker**, tested in **GitHub Actions** and deployed to **Azure Container Apps**.
+
+| Page | What it shows |
+|---|---|
+| **RAG Lab** | Query embedding → vector search (Chroma/HNSW) + BM25 → Reciprocal Rank Fusion → cross-encoder rerank → cited answer. Every step is visible with scores and latency. |
+| **Agent Studio** | A live LangGraph execution graph: router, docs RAG, Text-to-SQL with validator and retry loop, ticket creation that pauses for approval, per-node trace (ms, tokens). |
+| **Tool Calling** | An agent where the LLM chooses its own tools (policy search, order lookup, read-only SQL), with a step limit and chat memory. |
+| **Evaluation** | Retrieval, routing, Text-to-SQL and answer tests on a fixed question set, plus a comparison of four search methods. |
+| **DevOps & Deploy** | Git, Docker and Azure runbook with explanations, plus live GitHub commits and CI runs. |
+| **Study Mode** | Interview flashcards linked to the code, and a chunking visualizer. |
+
+## Architecture
+
+```
+Browser (Next.js, TypeScript, Tailwind)
+   │  fetch + Server-Sent Events
+   ▼
+Next.js server ── /api/backend/* reverse proxy (no CORS, API stays private)
+   │             └ /api/github (server-side token)
+   ▼
+FastAPI (async) ── /rag/*   hybrid retrieval pipeline
+   │            ├─ /agent/* LangGraph workflow + MemorySaver checkpointer
+   │            ├─ /tools/* tool-calling agent (the LLM picks the tools)
+   │            └─ /eval/*  evaluation suites
+   ▼
+LLM: Groq (gpt-oss-120b) → fallback OpenAI / Azure OpenAI
+Embeddings: bge-small (ONNX, local) · Reranker: ms-marco MiniLM cross-encoder
+Stores: ChromaDB (vectors) + BM25 (keywords) · SQLite (demo sales data, tickets)
+```
+
+## Run locally (3 terminals)
+
+**1. Backend**
+```powershell
+cd backend
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -r requirements-dev.txt
+copy .env.example .env        # then put your GROQ_API_KEY in .env (free: https://console.groq.com/keys)
+uvicorn app.main:app --port 8000
+```
+The first start downloads the embedding models (about 200 MB) and indexes the sample documents.
+
+**2. Frontend**
+```powershell
+cd frontend
+npm install
+copy .env.example .env.local  # set GITHUB_USER and GITHUB_REPO
+npm run dev
+```
+Open http://localhost:3000
+
+**3. Tests**
+```powershell
+cd backend
+pytest -q
+```
+The agent tests use a scripted fake LLM, so they need no API key.
+
+**4. Evaluation**
+```powershell
+cd backend
+python -m app.eval.run retrieval   # no API key needed
+python -m app.eval.run             # all suites
+```
+Questions and expected results are in `backend/app/eval/dataset.json`.
+
+## Run with Docker
+```powershell
+docker compose up --build -d
+docker compose ps
+```
+Open http://localhost:3000. The API has no published port; only the UI container can reach it.
+
+## Deploy to Azure
+See [docs/DEPLOY_AZURE.md](docs/DEPLOY_AZURE.md): every command, explained.
+
+## Project structure
+```
+backend/
+  app/
+    main.py            FastAPI routes, SSE streaming
+    config.py          settings from environment variables
+    llm.py             provider fallback chain
+    rag/               chunking, embeddings/reranker, Chroma + BM25 store, hybrid retriever, pipeline
+    agent/             LangGraph workflow, tool-calling agent, SQL safety, demo DB seed
+    eval/              question set, metrics, evaluation suites, command-line runner
+    data/sample_docs/  fictional company policies
+  tests/               unit tests + agent workflow tests
+frontend/
+  src/app/             pages (rag, agent, tools, eval, devops, study) + API routes (proxy, github)
+  src/components/      AgentGraph (live SVG), Sidebar, HealthBadge
+  src/lib/             SSE client, flashcards, runbook, profile
+docs/                  Azure deployment guide
+.github/workflows/     CI pipeline
+```
+
+All company data in this project is fictional.

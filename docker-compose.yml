@@ -1,0 +1,32 @@
+# Runs the whole system locally, the same way it runs on Azure.
+#   docker compose up --build -d   ->  open http://localhost:3000
+services:
+  api:
+    build: ./backend
+    env_file: ./backend/.env          # API keys stay out of the image
+    environment:
+      CORS_ORIGINS: http://localhost:3000
+    volumes:
+      - api-data:/app/data            # keeps the vector index and SQLite DB between restarts
+    # No "ports:" on purpose: the API is only reachable by the UI on the internal network.
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 30s
+      timeout: 5s
+      start_period: 60s
+
+  ui:
+    build: ./frontend
+    ports:
+      - "${UI_PORT:-3000}:3000"       # host port; change with $env:UI_PORT=3100 if 3000 is taken
+    environment:
+      BACKEND_URL: http://api:8000    # Docker DNS: the service name resolves to the API container
+    env_file:
+      - path: ./frontend/.env.local   # GITHUB_USER / GITHUB_REPO / GITHUB_TOKEN (optional)
+        required: false
+    depends_on:
+      api:
+        condition: service_healthy
+
+volumes:
+  api-data:

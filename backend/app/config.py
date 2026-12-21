@@ -1,0 +1,44 @@
+"""Application settings, read from environment variables or backend/.env.
+
+Interview point: configuration lives outside the code (12-factor app). The same
+Docker image runs locally and on Azure; only the environment variables change.
+"""
+
+from functools import lru_cache
+from pathlib import Path
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+
+    # Which LLM to try first: groq | openai | azure. The others become fallbacks.
+    llm_provider: str = "groq"
+
+    groq_api_key: str = ""
+    groq_model: str = "openai/gpt-oss-120b"
+
+    openai_api_key: str = ""
+    openai_model: str = "gpt-4o-mini"
+
+    azure_openai_endpoint: str = ""
+    azure_openai_api_key: str = ""
+    azure_openai_deployment: str = ""
+    azure_openai_api_version: str = "2024-10-21"
+
+    # Local, free embedding + reranking models (ONNX, no GPU needed).
+    embedding_model: str = "BAAI/bge-small-en-v1.5"
+    reranker_model: str = "Xenova/ms-marco-MiniLM-L-6-v2"
+    enable_reranker: bool = True
+
+    data_dir: Path = Path("data")
+    model_cache_dir: Path = Path("models")
+
+    # Comma-separated list of browser origins allowed to call the API directly.
+    cors_origins: str = "http://localhost:3000"
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()

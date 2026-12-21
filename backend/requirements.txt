@@ -1,0 +1,11 @@
+fastapi>=0.115
+uvicorn[standard]>=0.32
+pydantic-settings>=2.6
+python-multipart>=0.0.12
+langgraph>=0.4
+langchain-core>=0.3
+langchain-openai>=0.3
+chromadb>=0.6
+fastembed>=0.5
+rank-bm25>=0.2.2
+pypdf>=5.0

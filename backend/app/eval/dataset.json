@@ -1,0 +1,46 @@
+{
+  "retrieval": [
+    {"q": "How long do I have to send something back?", "source": "refund_policy.md", "heading": "Eligibility"},
+    {"q": "My chair came broken, what now?", "source": "refund_policy.md", "heading": "Damaged or Defective Items"},
+    {"q": "When will the money be back on my credit card?", "source": "refund_policy.md", "heading": "Refund Timelines"},
+    {"q": "Can I get my money back for a gift card?", "source": "refund_policy.md", "heading": "Non-Refundable Items"},
+    {"q": "How many vacation days do staff get?", "source": "hr_leave_policy.md", "heading": "Annual Leave"},
+    {"q": "Do I need a doctor's note when I am ill?", "source": "hr_leave_policy.md", "heading": "Sick Leave"},
+    {"q": "Paternity time off", "source": "hr_leave_policy.md", "heading": "Parental Leave"},
+    {"q": "Remote work rules", "source": "hr_leave_policy.md", "heading": "Work From Home"},
+    {"q": "What is SOP-4521?", "source": "security_policy.md", "heading": "SOP-4521 Security Incident Response"},
+    {"q": "SOP-4522", "source": "security_policy.md", "heading": "SOP-4522 Lost Devices"},
+    {"q": "Someone stole my work laptop", "source": "security_policy.md", "heading": "SOP-4522 Lost Devices"},
+    {"q": "Is two-step login required?", "source": "security_policy.md", "heading": "Passwords and Access"},
+    {"q": "How fast will a sofa reach me?", "source": "shipping_policy.md", "heading": "Delivery Times"},
+    {"q": "What do I pay for next day delivery?", "source": "shipping_policy.md", "heading": "Shipping Charges"},
+    {"q": "My parcel is more than a week late, can I cancel?", "source": "shipping_policy.md", "heading": "Delayed Shipments"},
+    {"q": "Where is my package right now?", "source": "shipping_policy.md", "heading": "Tracking"}
+  ],
+  "routing": [
+    {"q": "How many days of sick leave do we get?", "route": "docs"},
+    {"q": "What does SOP-4522 say?", "route": "docs"},
+    {"q": "When must we open a ticket for a delayed shipment?", "route": "docs"},
+    {"q": "Total revenue in 2025", "route": "data"},
+    {"q": "Which city has the most customers?", "route": "data"},
+    {"q": "How many tickets are open?", "route": "data"},
+    {"q": "Raise a ticket: customer 12 received a broken lamp", "route": "action"},
+    {"q": "Please log an urgent issue about the payment page being down", "route": "action"},
+    {"q": "Good morning!", "route": "chat"},
+    {"q": "What can you help me with?", "route": "chat"}
+  ],
+  "sql": [
+    {"q": "How many customers are in Pune?", "gold": "SELECT COUNT(*) FROM customers WHERE city = 'Pune'"},
+    {"q": "Total revenue in 2025", "gold": "SELECT SUM(o.quantity * p.price) FROM orders o JOIN products p ON p.id = o.product_id WHERE strftime('%Y', o.order_date) = '2025'"},
+    {"q": "Top 3 products by total quantity sold", "gold": "SELECT p.name, SUM(o.quantity) FROM orders o JOIN products p ON p.id = o.product_id GROUP BY p.id ORDER BY 2 DESC LIMIT 3"},
+    {"q": "Number of orders for each status", "gold": "SELECT status, COUNT(*) FROM orders GROUP BY status"},
+    {"q": "What is the average price of products in each category?", "gold": "SELECT category, AVG(price) FROM products GROUP BY category"}
+  ],
+  "answers": [
+    {"q": "How many annual leave days can be carried forward?", "must_include": ["10"]},
+    {"q": "How soon must a damaged item be reported?", "must_include": ["48 hours"]},
+    {"q": "How much is express delivery?", "must_include": ["199"]},
+    {"q": "What is the salary of the CEO?", "unanswerable": true},
+    {"q": "Does Nimbus Retail deliver to Singapore?", "unanswerable": true}
+  ]
+}
