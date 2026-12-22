@@ -41,7 +41,7 @@ export default function Overview() {
 
       <section className="card">
         <h2 className="font-semibold text-white">System architecture</h2>
-        <p className="mt-1 text-sm text-slate-400">Two containers (UI and API), deployed to Azure Container Apps. The API is only reachable through the UI.</p>
+        <p className="mt-1 text-sm text-slate-400">Two containers (UI and API) plus Caddy for HTTPS, deployed on AWS Lightsail with Docker Compose. The API is only reachable through the UI.</p>
         <div className="mt-6 flex flex-col items-stretch gap-3 lg:flex-row lg:items-center">
           {ARCH.map((box, i) => (
             <div key={box.title} className="flex flex-1 flex-col items-center gap-3 lg:flex-row">

@@ -24,7 +24,7 @@ export default function Sidebar() {
     <aside className="sticky top-0 hidden h-screen w-60 shrink-0 flex-col border-r border-slate-800 bg-slate-950 p-4 md:flex">
       <div className="mb-8 px-2">
         <div className="text-sm font-semibold text-white">Agentic AI Portfolio</div>
-        <div className="text-xs text-slate-500">RAG · LangGraph · FastAPI · Azure</div>
+        <div className="text-xs text-slate-500">RAG · LangGraph · FastAPI · AWS</div>
       </div>
       <nav className="flex flex-col gap-1">
         {NAV.map(({ href, label, icon: Icon }) => {

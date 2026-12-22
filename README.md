@@ -1,6 +1,8 @@
 # Agentic AI Portfolio
 
-A working showcase of production GenAI patterns: **hybrid RAG**, a **LangGraph multi-route agent** with self-correcting Text-to-SQL and **human-in-the-loop approval**, streamed live to a **Next.js + TypeScript** UI, containerised with **Docker**, tested in **GitHub Actions** and deployed to **Azure Container Apps**.
+A working showcase of production GenAI patterns: **hybrid RAG**, a **LangGraph multi-route agent** with self-correcting Text-to-SQL and **human-in-the-loop approval**, streamed live to a **Next.js + TypeScript** UI, containerised with **Docker**, tested in **GitHub Actions** and deployed on **AWS Lightsail**.
+
+**Live demo:** https://13-206-30-13.sslip.io
 
 | Page | What it shows |
 |---|---|
@@ -11,7 +13,7 @@ A working showcase of production GenAI patterns: **hybrid RAG**, a **LangGraph m
 | **Evaluation** | Retrieval, routing, Text-to-SQL, answer and guardrail tests on a fixed question set, plus a comparison of four search methods. |
 | **Guardrails** | Masks personal data and blocks prompt injection with rules plus an LLM check, before any agent runs. |
 | **Monitoring** | Time (p50/p95), tokens, estimated cost and status of each request. |
-| **DevOps & Deploy** | Git, Docker and Azure runbook with explanations, plus live GitHub commits and CI runs. |
+| **DevOps & Deploy** | Git, Docker and deployment runbook with explanations, plus live GitHub commits and CI runs. |
 | **Study Mode** | Interview flashcards linked to the code, and a chunking visualizer. |
 
 ## Architecture
@@ -78,8 +80,18 @@ docker compose ps
 ```
 Open http://localhost:3000. The API has no published port; only the UI container can reach it.
 
-## Deploy to Azure
-See [docs/DEPLOY_AZURE.md](docs/DEPLOY_AZURE.md): every command, explained.
+## Deploy
+**Live: AWS Lightsail** (Ubuntu, 2 vCPU / 2 GB). The same Docker Compose file runs on the server, with Caddy in front for automatic HTTPS:
+```bash
+docker compose build api && docker compose build ui   # one at a time on a small server
+docker compose up -d
+docker run -d --name portfolio-caddy --restart unless-stopped --network portfolio_default \
+  -p 80:80 -p 443:443 -v portfolio_caddy:/data caddy:2 \
+  caddy reverse-proxy --from <ip-with-dashes>.sslip.io --to ui:3000
+```
+The API keys live in `backend/.env` on the server only, never in Git or the image.
+
+**Azure Container Apps:** see [docs/DEPLOY_AZURE.md](docs/DEPLOY_AZURE.md) for scale-to-zero containers with a private API.
 
 ## Project structure
 ```
@@ -100,7 +112,7 @@ frontend/
   src/app/             pages (rag, lab, agent, tools, eval, guardrails, monitoring, devops, study) + API routes (proxy, github)
   src/components/      AgentGraph (live SVG), Sidebar, HealthBadge
   src/lib/             SSE client, flashcards, runbook, profile
-docs/                  Azure deployment guide
+docs/                  Azure deployment guide (AWS steps are above)
 .github/workflows/     CI pipeline
 ```
 

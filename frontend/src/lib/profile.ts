@@ -55,8 +55,8 @@ export const projects = [
   {
     name: "DevOps & Deploy",
     href: "/devops",
-    summary: "Git workflow, Docker images, GitHub Actions CI and deployment to Azure Container Apps, with live repository and pipeline status.",
-    tags: ["Docker", "GitHub Actions", "Azure Container Apps", "ACR", "Key Vault"],
+    summary: "Git workflow, Docker images, GitHub Actions CI and deployment to AWS Lightsail (with an Azure Container Apps guide), with live repository and pipeline status.",
+    tags: ["Docker", "GitHub Actions", "AWS Lightsail", "Caddy HTTPS", "Azure Container Apps"],
   },
 ];
 
