@@ -41,6 +41,8 @@ const PRESETS = [
 const KEY_STORAGE = "copilotKey";
 const today = () => new Date().toISOString().slice(0, 10);
 const MIN_JD_CHARS = 150; // same limit as the API: shorter text is not a real JD
+const TOP_SCORE = 70; // "Open all" only opens saved jobs at or above this match
+const MAX_TABS = 15; // more tabs than this at once is hard to work through
 
 export default function JobCopilot() {
   const [key, setKey] = useState("");
@@ -64,6 +66,11 @@ export default function JobCopilot() {
   const [call, setCall] = useState({ company: "", role: "", recruiter: "", phone: "", status: "called", questions: "", follow_up: "" });
 
   useEffect(() => setKey(localStorage.getItem(KEY_STORAGE) ?? ""), []);
+
+  // Saved jobs worth applying to now, best match first, with a safe link to open.
+  const topJobs = jobs
+    .filter((j) => j.status === "saved" && (j.match_score ?? 0) >= TOP_SCORE && /^https?:\/\//i.test(j.link))
+    .sort((a, b) => (b.match_score ?? 0) - (a.match_score ?? 0));
 
   // Every Copilot request carries the private key; the API refuses requests without it.
   const api = useCallback(
@@ -202,6 +209,26 @@ export default function JobCopilot() {
   function openAndMarkApplied(job: Job) {
     if (/^https?:\/\//i.test(job.link)) window.open(job.link, "_blank", "noopener,noreferrer");
     setJobStatus(job, "applied");
+  }
+
+  // Opens every good saved job in its own tab; you still press the site's own Apply button.
+  // Only tabs the browser really opened are marked applied (a pop-up blocker returns null).
+  async function openTopJobs() {
+    const top = topJobs.slice(0, MAX_TABS);
+    const opened = top.filter((job) => {
+      const tab = window.open(job.link, "_blank");
+      if (tab) tab.opener = null; // same safety as noopener, but we can still see if it opened
+      return Boolean(tab);
+    });
+    let problem = "";
+    await Promise.all(opened.map((job) =>
+      api(`/copilot/jobs/${job.id}`, { method: "POST", body: JSON.stringify({ status: "applied" }) }),
+    )).catch((e) => { problem = String(e instanceof Error ? e.message : e); });
+    await refresh(); // refresh clears the error box, so set our message after it
+    if (opened.length < top.length) {
+      problem = `Your browser blocked ${top.length - opened.length} tab(s). Allow pop-ups for this site (icon at the right of the address bar), then click again.`;
+    }
+    if (problem) setError(problem);
   }
 
   async function removeJob(job: Job) {
@@ -511,8 +538,24 @@ export default function JobCopilot() {
         <div className="card">
           <div className="flex items-center justify-between">
             <div className="label">Pipeline · {jobs.length} jobs</div>
-            <button className="btn-ghost" onClick={refresh} aria-label="Refresh pipeline"><RefreshCw size={14} /></button>
+            <div className="flex items-center gap-2">
+              {topJobs.length > 0 && (
+                <button
+                  className="btn-primary text-xs"
+                  onClick={openTopJobs}
+                  title={`Opens each saved job with ${TOP_SCORE}%+ match in a new tab and marks it applied. Press Apply on each site.`}
+                >
+                  <ExternalLink size={14} /> Open all {TOP_SCORE}%+ ({Math.min(topJobs.length, MAX_TABS)})
+                </button>
+              )}
+              <button className="btn-ghost" onClick={refresh} aria-label="Refresh pipeline"><RefreshCw size={14} /></button>
+            </div>
           </div>
+          {topJobs.length > 0 && (
+            <p className="mt-1 text-xs text-slate-500">
+              Opens the jobs in tabs, best match first. Then press the site&apos;s own Apply button in each tab: Naukri and Indeed only take applications on their sites.
+            </p>
+          )}
           <div className="mt-2 overflow-x-auto">
             <table className="w-full min-w-[640px] text-left text-sm">
               <thead className="text-xs text-slate-400">

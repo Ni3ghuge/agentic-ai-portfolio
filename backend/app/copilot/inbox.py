@@ -19,13 +19,15 @@ from email.utils import parseaddr, parsedate_to_datetime
 
 GMAIL_HOST = "imap.gmail.com"
 # Gmail search syntax (X-GM-RAW): only job-related mail from the last few days.
+# No double quotes inside: the whole query is sent as one quoted IMAP string.
 GMAIL_QUERY = (
     "newer_than:{days}d (from:naukri.com OR from:indeed.com OR from:indeedemail.com OR "
-    "subject:interview OR subject:shortlisted OR subject:\"job invite\" OR subject:opportunity)"
+    "subject:interview OR subject:shortlisted OR subject:(job invite) OR subject:opportunity)"
 )
 
 KIND_RULES = [  # first match wins, so the most important kinds come first
     ("interview", re.compile(r"\b(interview|meeting details|scheduled|round \d|assessment|test link)\b", re.I)),
+    ("recruiter", re.compile(r"^\W*job\s*\|", re.I)),  # Naukri recruiter mail: "✉️ Job | Role in City"
     ("recruiter", re.compile(r"\b(nvite|recruiter|invitation to apply|job invite|shortlisted|interested in your profile|"
                              r"viewed your profile|downloaded your resume|opportunity)\b", re.I)),
     ("applied", re.compile(r"\b(you applied|application (was )?(sent|received|submitted)|applied for|thank you for applying)\b", re.I)),

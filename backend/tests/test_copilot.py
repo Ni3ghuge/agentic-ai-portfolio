@@ -146,6 +146,12 @@ def test_email_rules_sort_job_mail():
     assert inbox.classify("You applied for 22 jobs on 21 Dec", "Naukri") == "applied"
     assert inbox.classify("12 new jobs for you: AI Engineer", "Indeed") == "alert"
     assert inbox.classify("4 steps to dominate the YouTube algorithm", "Sunny") == "other"
+    assert inbox.classify("✉️ Job | Agentic AI Developer in Bengaluru", "Cai Info India") == "recruiter"
+
+
+def test_gmail_query_has_no_inner_quotes():
+    # The query is sent as one quoted IMAP string; an inner " makes Gmail answer BAD.
+    assert '"' not in inbox.GMAIL_QUERY
 
 
 def test_parse_html_email_extracts_text_and_phone():
