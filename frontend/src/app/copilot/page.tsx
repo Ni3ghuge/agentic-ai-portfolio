@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Check, ExternalLink, Inbox, KeyRound, Layers, Loader2, Phone, Play, RefreshCw, ShieldAlert, Sunrise, Trash2, X } from "lucide-react";
+import { Check, Copy, ExternalLink, Inbox, KeyRound, Layers, Loader2, Phone, Play, RefreshCw, ShieldAlert, Sunrise, Trash2, X } from "lucide-react";
 import { API, streamSSE } from "@/lib/sse";
 
 // ------------------------------------------------------------------ types
@@ -229,6 +229,18 @@ export default function JobCopilot() {
       problem = `Your browser blocked ${top.length - opened.length} tab(s). Allow pop-ups for this site (icon at the right of the address bar), then click again.`;
     }
     if (problem) setError(problem);
+  }
+
+  // Copy instead of open: lets you paste links into the browser profile you are logged in with.
+  const [copied, setCopied] = useState("");
+  async function copyText(text: string, label: string) {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(label);
+      setTimeout(() => setCopied(""), 2000);
+    } catch {
+      setError("Copy failed: select the link and press Ctrl+C.");
+    }
   }
 
   async function removeJob(job: Job) {
@@ -548,6 +560,15 @@ export default function JobCopilot() {
                   <ExternalLink size={14} /> Open all {TOP_SCORE}%+ ({Math.min(topJobs.length, MAX_TABS)})
                 </button>
               )}
+              {topJobs.length > 0 && (
+                <button
+                  className="btn-ghost text-xs"
+                  onClick={() => copyText(topJobs.map((j) => `${j.company} - ${j.role} (${j.match_score}%)\n${j.link}`).join("\n\n"), "all")}
+                  title="Copy the top links to paste in another browser profile"
+                >
+                  <Copy size={14} /> {copied === "all" ? "Copied!" : "Copy links"}
+                </button>
+              )}
               <button className="btn-ghost" onClick={refresh} aria-label="Refresh pipeline"><RefreshCw size={14} /></button>
             </div>
           </div>
@@ -577,6 +598,11 @@ export default function JobCopilot() {
                       {j.status === "saved" && (
                         <button className="btn-ghost text-xs" onClick={() => openAndMarkApplied(j)} title={j.link ? "Open the job and mark it applied" : "Mark applied"}>
                           {j.link ? <ExternalLink size={14} /> : <Check size={14} />} Apply
+                        </button>
+                      )}
+                      {/^https?:\/\//i.test(j.link) && (
+                        <button className="btn-ghost text-xs" onClick={() => copyText(j.link, `job-${j.id}`)} title={j.link} aria-label={`Copy link for ${j.company}`}>
+                          <Copy size={14} /> {copied === `job-${j.id}` ? "Copied!" : "Link"}
                         </button>
                       )}
                       <button className="btn-ghost" onClick={() => removeJob(j)} aria-label={`Delete ${j.company}`}><Trash2 size={14} /></button>
