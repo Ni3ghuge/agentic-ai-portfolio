@@ -39,6 +39,13 @@ class Settings(BaseSettings):
     data_dir: Path = Path("data")
     model_cache_dir: Path = Path("models")
 
+    # Private key for the Job Copilot (your pipeline, call log and phone numbers).
+    # Empty = the Copilot is switched off, so a public deploy never exposes personal data.
+    copilot_key: str = ""
+    # Gmail for the inbox reader agent (read-only). Use a Google App Password, not your password.
+    gmail_address: str = ""
+    gmail_app_password: str = ""
+
     # Comma-separated list of browser origins allowed to call the API directly.
     cors_origins: str = "http://localhost:3000"
 

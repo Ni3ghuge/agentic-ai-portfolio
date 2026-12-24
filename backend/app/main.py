@@ -1,6 +1,7 @@
 """FastAPI entry point: REST + Server-Sent Events (SSE) streaming endpoints."""
 
 import asyncio
+import hmac
 import json
 import logging
 import time
@@ -11,7 +12,7 @@ from dataclasses import asdict
 from pathlib import Path
 from typing import Literal
 
-from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
 from langgraph.types import Command
@@ -22,12 +23,14 @@ from app.agent.seed import create_sales_db
 from app.agent.sql import SCHEMA
 from app.agent.tool_agent import TOOLS, tool_agent_events
 from app.config import get_settings
+from app.copilot import store as jobs_store
+from app.copilot.graph import analyze_jd, copilot_db_path, copilot_graph, load_profile
 from app.deps import SAMPLE_DOCS_DIR, get_store, sales_db_path
 from app.eval.suites import run_suite
-from app.guardrails import check_input
+from app.guardrails import check_input, mask_personal_data, matching_rule
 from app.lab.experiment import run_experiment, run_faithfulness
 from app.lab.search import LabConfig
-from app.llm import LLMNotConfigured, llm_status
+from app.llm import LLMNotConfigured, llm_status, retry_rate_limit
 from app.monitor import record_request, report
 from app.rag.chunking import chunk_document
 from app.rag.loaders import UnsupportedFile, load_text
@@ -284,3 +287,181 @@ def monitor() -> dict:
 @app.get("/sql/schema")
 def sql_schema() -> dict:
     return {"schema": SCHEMA}
+
+
+# ---------------------------------------------------------------- Job Copilot (multi-agent, private)
+class CopilotRunRequest(BaseModel):
+    task: str = Field(default="", max_length=1000)
+    jd: str = Field(default="", max_length=20000)
+    source: Literal["naukri", "indeed", "other"] = "naukri"
+
+
+class CopilotResumeRequest(BaseModel):
+    thread_id: str
+    approved: bool
+    edits: dict | None = None
+
+
+class JobIn(BaseModel):
+    company: str | None = Field(default=None, max_length=200)
+    role: str | None = Field(default=None, max_length=200)
+    source: str | None = Field(default=None, max_length=100)
+    link: str | None = Field(default=None, max_length=1000)
+    jd: str | None = Field(default=None, max_length=20000)
+    match_score: int | None = Field(default=None, ge=0, le=100)
+    missing_skills: str | None = Field(default=None, max_length=1000)
+    status: str | None = None
+    recruiter: str | None = Field(default=None, max_length=200)
+    phone: str | None = Field(default=None, max_length=40)
+    notes: str | None = Field(default=None, max_length=5000)
+    questions: str | None = Field(default=None, max_length=10000)
+    message: str | None = Field(default=None, max_length=5000)
+    follow_up: str | None = Field(default=None, max_length=10)
+
+
+def require_copilot_key(x_copilot_key: str = Header(default="")) -> None:
+    """The Copilot holds personal data (phone numbers, salary notes), so it needs a key."""
+    expected = get_settings().copilot_key
+    if not expected:
+        raise HTTPException(403, "Job Copilot is off. Set COPILOT_KEY in backend/.env and restart the API.")
+    if not hmac.compare_digest(x_copilot_key.encode(), expected.encode()):
+        raise HTTPException(401, "Wrong Copilot key.")
+
+
+def _copilot_preview(update: dict) -> dict:
+    keys = ("plan", "analysis", "prep", "outreach", "approved", "saved", "mentor", "answer")
+    return {k: update[k] for k in keys if k in update}
+
+
+async def copilot_events(graph_input, thread_id: str) -> AsyncIterator[dict]:
+    config = {"configurable": {"thread_id": thread_id}}
+    yield {"type": "start", "thread_id": thread_id}
+    async for chunk in copilot_graph.astream(graph_input, config, stream_mode="updates"):
+        for node, update in chunk.items():
+            if node == "__interrupt__":
+                yield {"type": "interrupt", "thread_id": thread_id, "payload": update[0].value}
+                continue
+            update = update or {}
+            trace = (update.get("trace") or [None])[0]
+            yield {"type": "node", "node": node, "trace": trace, "update": _copilot_preview(update)}
+    state = await copilot_graph.aget_state(config)
+    if not state.next:
+        yield {"type": "done", "answer": state.values.get("answer", ""), "trace": state.values.get("trace", [])}
+
+
+async def copilot_guarded(req: CopilotRunRequest) -> AsyncIterator[dict]:
+    # A JD is text from outside, so it gets the same prompt-injection rules as user input.
+    # Rules only: the LLM safety check is tuned for the retail demo and would cost a call per JD.
+    task, _ = mask_personal_data(req.task)
+    jd, _ = mask_personal_data(req.jd)
+    if rule := matching_rule(f"{task}\n{jd}"):
+        yield {"type": "error", "status": "blocked", "message": f"Blocked by the guardrails: {rule}"}
+        return
+    async for event in copilot_events({"task": task, "jd": jd, "source": req.source}, str(uuid.uuid4())):
+        yield event
+
+
+@app.post("/copilot/run", dependencies=[Depends(require_copilot_key)])
+async def copilot_run(req: CopilotRunRequest) -> StreamingResponse:
+    if not req.task.strip() and not req.jd.strip():
+        raise HTTPException(422, "Give a task or paste a job description.")
+    return sse_response("Job Copilot", copilot_guarded(req))
+
+
+@app.post("/copilot/resume", dependencies=[Depends(require_copilot_key)])
+async def copilot_resume(req: CopilotResumeRequest) -> StreamingResponse:
+    resume = Command(resume={"approved": req.approved, "edits": req.edits or {}})
+    return sse_response("Job Copilot (approval)", copilot_events(resume, req.thread_id))
+
+
+class BatchJob(BaseModel):
+    jd: str = Field(min_length=20, max_length=20000)
+    link: str = Field(default="", max_length=1000)
+
+
+class CopilotBatchRequest(BaseModel):
+    jobs: list[BatchJob] = Field(min_length=1, max_length=15)
+    source: Literal["naukri", "indeed", "other"] = "naukri"
+
+
+BATCH_CONCURRENCY = 2  # free LLM tiers allow few tokens per minute
+
+
+async def batch_events(req: CopilotBatchRequest) -> AsyncIterator[dict]:
+    """Bulk scoring: every JD is scored by the analyst and saved to the pipeline, best first in the UI."""
+    profile = await asyncio.to_thread(load_profile)
+    limit = asyncio.Semaphore(BATCH_CONCURRENCY)
+
+    async def score(index: int, job: BatchJob) -> dict:
+        jd, _ = mask_personal_data(job.jd)
+        if rule := matching_rule(jd):
+            return {"index": index, "error": f"blocked by the guardrails: {rule}"}
+        link = job.link.strip() if job.link.strip().lower().startswith(("https://", "http://")) else ""
+        try:
+            async with limit:
+                analysis, tokens = await retry_rate_limit(lambda: analyze_jd(profile, jd))
+        except LLMNotConfigured:
+            raise
+        except Exception as exc:  # one bad JD must not stop the others
+            return {"index": index, "error": f"{type(exc).__name__}: {exc}"}
+        row = {
+            "company": analysis["company"], "role": analysis["role"], "source": req.source, "link": link,
+            "jd": jd, "match_score": analysis["match_score"], "missing_skills": ", ".join(analysis["missing_skills"]),
+            "status": "saved" if analysis["verdict"] == "apply" else "skipped",
+        }
+        saved = await asyncio.to_thread(jobs_store.add_job, copilot_db_path(), row)
+        return {"index": index, "job_id": saved["id"], "link": link, "tokens": tokens, **analysis}
+
+    tasks = [asyncio.create_task(score(i, job)) for i, job in enumerate(req.jobs)]
+    yield {"type": "start", "total": len(tasks)}
+    try:
+        for finished in asyncio.as_completed(tasks):
+            yield {"type": "scored", "result": await finished}
+    finally:
+        for t in tasks:
+            t.cancel()
+    yield {"type": "done"}
+
+
+@app.post("/copilot/batch", dependencies=[Depends(require_copilot_key)])
+async def copilot_batch(req: CopilotBatchRequest) -> StreamingResponse:
+    return sse_response("Job Copilot (bulk scoring)", batch_events(req))
+
+
+@app.get("/copilot/mermaid")
+def copilot_mermaid() -> dict:
+    return {"mermaid": copilot_graph.get_graph().draw_mermaid()}
+
+
+@app.get("/copilot/jobs", dependencies=[Depends(require_copilot_key)])
+def copilot_jobs() -> dict:
+    return {"jobs": jobs_store.list_jobs(copilot_db_path()), "statuses": jobs_store.STATUSES}
+
+
+@app.get("/copilot/stats", dependencies=[Depends(require_copilot_key)])
+def copilot_stats() -> dict:
+    return jobs_store.stats(copilot_db_path())
+
+
+@app.post("/copilot/jobs", dependencies=[Depends(require_copilot_key)])
+def copilot_add_job(job: JobIn) -> dict:
+    try:
+        return jobs_store.add_job(copilot_db_path(), job.model_dump(exclude_none=True))
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+
+
+@app.post("/copilot/jobs/{job_id}", dependencies=[Depends(require_copilot_key)])
+def copilot_update_job(job_id: int, job: JobIn) -> dict:
+    try:
+        return jobs_store.update_job(copilot_db_path(), job_id, job.model_dump(exclude_none=True))
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    except KeyError as exc:
+        raise HTTPException(404, "Job not found") from exc
+
+
+@app.delete("/copilot/jobs/{job_id}", dependencies=[Depends(require_copilot_key)])
+def copilot_delete_job(job_id: int) -> dict:
+    jobs_store.delete_job(copilot_db_path(), job_id)
+    return {"deleted": job_id}
