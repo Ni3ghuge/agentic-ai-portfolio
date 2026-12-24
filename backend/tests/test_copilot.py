@@ -200,6 +200,117 @@ def test_morning_run_adds_interviews_once(db, monkeypatch):
     assert again["inbox"]["counts"] == {} and len(store.list_jobs(db)) == 2
 
 
+def test_site_notices_and_alerts_are_sorted_by_sender():
+    assert inbox.classify("12 recruiter(s) expressed interest in your Naukri profile", "Naukri info@naukri.com") == "notice"
+    assert inbox.classify("Immediate Requirement for GenAI Engineer", "Naukri naukrialerts@naukri.com") == "alert"
+    assert inbox.classify("Indeed Application: AI Engineer", "Indeed Apply indeedapply@indeed.com") == "applied"
+
+
+def test_job_links_keep_one_link_per_job():
+    page = (
+        '<a href="https://www.naukri.com/jd/job-listings-genai-engineer-acme-pune?src=mail">GenAI Engineer</a>'
+        '<a href="https://www.naukri.com/jd/job-listings-genai-engineer-acme-pune?src=apply">Apply</a>'
+        '<a href="https://www.naukri.com/jd/job-listings-llm-engineer-beta-pune">LLM &amp; RAG Engineer</a>'
+        '<a href="https://www.naukri.com/mnjuser/settings">Unsubscribe</a>'
+        '<a href="javascript:alert(1)">Evil</a>'
+    )
+    assert [l["text"] for l in inbox.job_links(page)] == ["GenAI Engineer", "LLM & RAG Engineer"]
+
+
+def test_site_mail_never_gives_your_own_phone_as_recruiter_phone():
+    raw = (b"From: Naukri <info@naukri.com>\r\nSubject: You applied for 12 jobs\r\nDate: Wed, 23 Dec 2026 10:00:00 +0530\r\n"
+           b"Content-Type: text/plain; charset=utf-8\r\n\r\nRecruiter will contact you at me@gmail.com & 9834400000")
+    assert inbox.parse_message(raw)["phone"] == ""
+
+
+def test_morning_run_saves_good_alert_jobs_scores_invites_and_marks_applied(db, monkeypatch):
+    from app.config import Settings
+
+    monkeypatch.setattr(copilot, "get_settings", lambda: Settings(gmail_address="me@gmail.com", gmail_app_password="x"))
+    applied_before = store.add_job(db, {"company": "Particle41", "role": "AI Engineer", "status": "saved"})
+    invite_text = "Job invite from recruiter. Malomatia, Artificial Intelligence Engineer, Pune, 3-7 years. " * 5
+    emails = [
+        {**_email("<i>", "recruiter", "✉️ Job | Artificial Intelligence Engineer in Pune", "Malomatia <kd@naukri.com>"),
+         "text": invite_text},
+        {**_email("<a>", "alert", "Immediate Requirement for GenAI Engineer", "Naukri <naukrialerts@naukri.com>"),
+         "links": [{"text": "GenAI Engineer", "url": "https://www.naukri.com/jd/job-listings-genai-acme?x=1"},
+                   {"text": "Data Analyst", "url": "https://www.naukri.com/jd/job-listings-data-analyst-zeta"}]},
+        {**_email("<c>", "applied", "Indeed Application: AI Engineer", "Indeed Apply <indeedapply@indeed.com>"),
+         "text": "Your application has been submitted.", "links": [{"text": "Particle41", "url": "https://to.indeed.com/x"}]},
+    ]
+    monkeypatch.setattr(copilot, "fetch_emails", lambda days=3: emails)
+    use_fake_llm(monkeypatch, [
+        {"agents": ["inbox_reader"]},
+        {"items": [{"n": 1, "company": "Malomatia", "role": "AI Engineer", "recruiter": "Deepak", "action": "Reply"}]},
+        {**ANALYSIS, "company": "Malomatia", "match_score": 84},                     # the invite's JD scored
+        {"jobs": [{"n": 1, "company": "Acme", "role": "GenAI Engineer", "score": 80, "reason": "LangGraph role"},
+                  {"n": 2, "company": "Zeta", "role": "Data Analyst", "score": 20, "reason": "different role"}]},
+    ])
+    result = run(copilot.build_graph().ainvoke({"task": "morning run"}, {"configurable": {"thread_id": "m4"}}))
+
+    jobs = {j["company"]: j for j in store.list_jobs(db)}
+    assert jobs["Malomatia"]["match_score"] == 84 and jobs["Malomatia"]["status"] == "saved"
+    assert jobs["Acme"]["link"].startswith("https://www.naukri.com/jd/job-listings-genai-acme")
+    assert jobs["Acme"]["source"] == "naukri alert" and "Zeta" not in jobs  # low score is not saved
+    assert jobs["Particle41"]["status"] == "applied" and jobs["Particle41"]["id"] == applied_before["id"]
+    assert [j["company"] for j in result["inbox"]["new_jobs"]] == ["Acme"]
+    assert "Job alerts: 1 good jobs saved" in result["answer"]
+
+
+def test_second_mail_about_same_interview_updates_the_row(db, monkeypatch):
+    from app.config import Settings
+
+    monkeypatch.setattr(copilot, "get_settings", lambda: Settings(gmail_address="me@gmail.com", gmail_app_password="x"))
+    emails = [_email("<n1>", "interview", "Meeting Details - Video Interview", "NewVision HR <hr@nv.com>"),
+              _email("<n2>", "interview", "CANCELLED: Meeting Details - Video Interview", "NewVision HR <hr@nv.com>")]
+    monkeypatch.setattr(copilot, "fetch_emails", lambda days=3: emails)
+    use_fake_llm(monkeypatch, [{"agents": ["inbox_reader"]},
+                               {"items": [{"n": 1, "company": "NewVision Software", "role": "GenAI Engineer", "action": "Join"},
+                                          {"n": 2, "company": "NewVision Software", "role": "GenAI Engineer", "action": "Ask to reschedule"}]}])
+    run(copilot.build_graph().ainvoke({"task": "morning run"}, {"configurable": {"thread_id": "m5"}}))
+    jobs = store.list_jobs(db)
+    assert len(jobs) == 1 and "CANCELLED" in jobs[0]["notes"] and jobs[0]["status"] == "interview"
+
+
+def test_daily_digest_lists_top_jobs_and_replies():
+    from datetime import datetime
+
+    from app.copilot import daily
+
+    now = datetime(2026, 12, 25, 9, 0, tzinfo=daily.IST)
+    assert daily.seconds_until("08:00", now) == 23 * 3600   # already past 8: tomorrow
+    assert daily.seconds_until("09:30", now) == 1800
+
+    jobs = [{"status": "saved", "match_score": 88, "link": "https://to.indeed.com/a", "role": "AI Engineer", "company": "Syngenta"},
+            {"status": "saved", "match_score": 40, "link": "https://to.indeed.com/b", "role": "Java Dev", "company": "Low"},
+            {"status": "interview", "match_score": None, "link": "", "role": "GenAI", "company": "NewVision"}]
+    state = {"inbox": {"configured": True, "items": [{"kind": "recruiter", "company": "Cai Info", "role": "Agentic AI", "match_score": 80}],
+                       "auto_applied": []},
+             "mentor": {"focus": "Reply first", "tasks": [{"task": "Reply to Cai Info", "minutes": 10}]}}
+    text = daily.build_digest(state, jobs, {"follow_ups_due": []}, "https://example.com")
+    assert "88% AI Engineer - Syngenta\nhttps://to.indeed.com/a" in text and "Java Dev" not in text
+    assert "Cai Info: Agentic AI (80%)" in text and "NewVision" in text
+    assert text.endswith("https://example.com/copilot")
+
+
+def test_daily_run_sends_telegram(db, monkeypatch):
+    from app.config import Settings
+    from app.copilot import daily
+
+    settings = Settings(telegram_bot_token="t", telegram_chat_id="42", gmail_address="", gmail_app_password="")
+    monkeypatch.setattr(daily, "get_settings", lambda: settings)
+    monkeypatch.setattr(copilot, "get_settings", lambda: settings)
+    monkeypatch.setattr(daily, "copilot_db_path", lambda: db)
+    monkeypatch.setattr(daily, "copilot_graph", copilot.build_graph())
+    sent = []
+    monkeypatch.setattr(daily, "send_telegram", lambda token, chat, text: sent.append((token, chat, text)))
+    use_fake_llm(monkeypatch, [{"agents": ["inbox_reader", "mentor"]},
+                               {"focus": "Apply early", "tasks": [{"task": "Apply to 5 jobs", "minutes": 30}], "warning": ""}])
+    result = run(daily.run_daily_once())
+    assert result["sent"] is True and sent[0][:2] == ("t", "42")
+    assert "Apply to 5 jobs" in sent[0][2] and "Gmail is not set up" in sent[0][2]
+
+
 def test_inbox_reader_skips_cleanly_without_gmail(db, monkeypatch):
     from app.config import Settings
 

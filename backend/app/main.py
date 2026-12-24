@@ -23,6 +23,7 @@ from app.agent.seed import create_sales_db
 from app.agent.sql import SCHEMA
 from app.agent.tool_agent import TOOLS, tool_agent_events
 from app.config import get_settings
+from app.copilot import daily
 from app.copilot import store as jobs_store
 from app.copilot.graph import analyze_jd, copilot_db_path, copilot_graph, load_profile
 from app.deps import SAMPLE_DOCS_DIR, get_store, sales_db_path
@@ -60,7 +61,16 @@ async def lifespan(_: FastAPI):
     if store.count() == 0:  # containers start empty: index the demo documents
         await asyncio.to_thread(load_sample_documents)
     log.info("Ready: %s chunks indexed, LLM %s", store.count(), llm_status())
+    daily_task = None
+    if settings.daily_run_at and settings.copilot_key:
+        try:
+            daily.seconds_until(settings.daily_run_at)  # fail fast on a bad time like "8am"
+            daily_task = asyncio.create_task(daily.daily_loop())
+        except ValueError:
+            log.error("DAILY_RUN_AT must look like 08:00, got %r: daily run is off", settings.daily_run_at)
     yield
+    if daily_task:
+        daily_task.cancel()
 
 
 app = FastAPI(title="Agentic AI Portfolio API", version="1.0.0", lifespan=lifespan)
@@ -429,6 +439,29 @@ async def batch_events(req: CopilotBatchRequest) -> AsyncIterator[dict]:
 @app.post("/copilot/batch", dependencies=[Depends(require_copilot_key)])
 async def copilot_batch(req: CopilotBatchRequest) -> StreamingResponse:
     return sse_response("Job Copilot (bulk scoring)", batch_events(req))
+
+
+@app.post("/copilot/daily", dependencies=[Depends(require_copilot_key)])
+async def copilot_daily_now() -> dict:
+    """Run the daily autopilot now (same as the 8 AM run) and send the digest to Telegram."""
+    try:
+        return await daily.run_daily_once()
+    except LLMNotConfigured as exc:
+        raise HTTPException(503, str(exc)) from exc
+    except OSError as exc:  # Telegram or Gmail unreachable / wrong token
+        raise HTTPException(502, f"Could not reach Telegram or Gmail: {exc}") from exc
+
+
+@app.get("/copilot/telegram/chats", dependencies=[Depends(require_copilot_key)])
+async def copilot_telegram_chats() -> dict:
+    """After you send 'hi' to your bot, this shows your chat id for TELEGRAM_CHAT_ID."""
+    token = get_settings().telegram_bot_token
+    if not token:
+        raise HTTPException(400, "Set TELEGRAM_BOT_TOKEN in backend/.env and restart the API first.")
+    try:
+        return {"chats": await asyncio.to_thread(daily.telegram_chat_ids, token)}
+    except OSError as exc:
+        raise HTTPException(502, f"Telegram did not answer: {exc}") from exc
 
 
 @app.get("/copilot/mermaid")

@@ -13,8 +13,12 @@ type Analysis = {
 type Prep = { questions: { q: string; type?: string; answer?: string }[]; focus: string[]; pitch: string };
 type Outreach = { recruiter_message: string; short_note: string; follow_up: string };
 type MentorPlan = { focus: string; tasks: { task: string; minutes?: number; why?: string }[]; warning: string };
-type InboxItem = { kind: string; subject: string; company: string; role: string; recruiter: string; when: string; action: string; job_id: number };
-type InboxSummary = { configured: boolean; counts: Record<string, number>; items: InboxItem[]; alerts: string[] };
+type InboxItem = { kind: string; subject: string; company: string; role: string; recruiter: string; when: string; action: string; job_id: number; match_score?: number | null };
+type AlertJob = { id: number; company: string; role: string; match_score: number; link: string; source: string };
+type InboxSummary = {
+  configured: boolean; counts: Record<string, number>; items: InboxItem[]; alerts: string[];
+  new_jobs?: AlertJob[]; auto_applied?: { id: number; company: string; role: string }[];
+};
 type Update = { plan?: string[]; analysis?: Analysis; prep?: Prep; outreach?: Outreach; mentor?: MentorPlan; inbox?: InboxSummary; answer?: string };
 type Scored = Partial<Analysis> & { index: number; job_id?: number; link?: string; error?: string };
 type BatchEvent = { type: "start"; total: number } | { type: "scored"; result: Scored } | { type: "done" } | { type: "error"; message: string };
@@ -243,6 +247,31 @@ export default function JobCopilot() {
     }
   }
 
+  // ---------------------------------------------------------------- daily autopilot
+  const [daily, setDaily] = useState<{ digest: string; sent: boolean } | null>(null);
+  const [dailyRunning, setDailyRunning] = useState(false);
+  const [chats, setChats] = useState<{ chat_id: string; name: string }[] | null>(null);
+
+  async function runDailyNow() {
+    setDailyRunning(true);
+    try {
+      setDaily(await api<{ digest: string; sent: boolean }>("/copilot/daily", { method: "POST" }));
+      await refresh();
+    } catch (e) {
+      setError(String(e instanceof Error ? e.message : e));
+    } finally {
+      setDailyRunning(false);
+    }
+  }
+
+  async function findChatId() {
+    try {
+      setChats((await api<{ chats: { chat_id: string; name: string }[] }>("/copilot/telegram/chats")).chats);
+    } catch (e) {
+      setError(String(e instanceof Error ? e.message : e));
+    }
+  }
+
   async function removeJob(job: Job) {
     if (!confirm(`Delete ${job.role || "job"} at ${job.company}?`)) return;
     await api(`/copilot/jobs/${job.id}`, { method: "DELETE" }).catch((e) => setError(String(e)));
@@ -381,19 +410,38 @@ export default function JobCopilot() {
                   <p className="text-sm text-slate-400">
                     {Object.entries(result.inbox.counts).map(([k, v]) => `${v} ${k}`).join(" · ") || "No new job emails since the last run."}
                   </p>
-                  {result.inbox.items.map((it) => (
-                    <div key={it.job_id} className="rounded-lg border border-slate-800 p-3 text-sm">
+                  {result.inbox.items.map((it, i) => (
+                    <div key={`${it.job_id}-${i}`} className="rounded-lg border border-slate-800 p-3 text-sm">
                       <div className="flex justify-between gap-2">
                         <b className="text-white">{it.company} · {it.role}</b>
-                        <span className={`chip ${it.kind === "interview" ? "border-emerald-600 text-emerald-300" : "border-indigo-500 text-indigo-300"}`}>{it.kind}</span>
+                        <span className="flex gap-1">
+                          {it.match_score != null && <span className="chip">{it.match_score}%</span>}
+                          <span className={`chip ${it.kind === "interview" ? "border-emerald-600 text-emerald-300" : "border-indigo-500 text-indigo-300"}`}>{it.kind}</span>
+                        </span>
                       </div>
                       {it.when && <div className="text-xs text-emerald-300">When: {it.when}</div>}
                       {it.action && <div className="text-xs text-slate-400">Do: {it.action}</div>}
                     </div>
                   ))}
+                  {(result.inbox.new_jobs?.length ?? 0) > 0 && (
+                    <div className="rounded-lg border border-emerald-700/50 p-3 text-sm">
+                      <div className="text-xs font-semibold text-emerald-300">From your job alerts: {result.inbox.new_jobs!.length} good jobs saved to the pipeline</div>
+                      <ul className="mt-1 space-y-1">
+                        {result.inbox.new_jobs!.map((j) => (
+                          <li key={j.id} className="flex justify-between gap-2">
+                            <a className="text-indigo-300 hover:underline" href={j.link} target="_blank" rel="noopener noreferrer">{j.role} · {j.company}</a>
+                            <span className="chip">{j.match_score}%</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                  {(result.inbox.auto_applied?.length ?? 0) > 0 && (
+                    <p className="text-xs text-slate-400">Marked applied from confirmation emails: {result.inbox.auto_applied!.map((j) => j.company).join(", ")}</p>
+                  )}
                   {result.inbox.alerts.length > 0 && (
                     <details className="text-xs text-slate-400">
-                      <summary className="cursor-pointer">{result.inbox.alerts.length} job alert emails: open them and paste good jobs into Bulk score</summary>
+                      <summary className="cursor-pointer">{result.inbox.alerts.length} job alert emails read</summary>
                       <ul className="mt-1 list-disc pl-5">{result.inbox.alerts.map((a, i) => <li key={i}>{a}</li>)}</ul>
                     </details>
                   )}
@@ -479,6 +527,32 @@ export default function JobCopilot() {
             )}
           </div>
         </div>
+      </div>
+
+      <div className="card space-y-3">
+        <div className="flex items-center gap-2 font-semibold text-white"><Sunrise size={16} /> Daily autopilot</div>
+        <p className="text-xs text-slate-400">
+          Every morning (DAILY_RUN_AT in backend/.env) the server reads your job emails, saves the good jobs from your Naukri and
+          Indeed alerts, scores recruiter invites, marks jobs applied from confirmation mails and sends the plan to your Telegram.
+          Run it now to see today&apos;s digest.
+        </p>
+        <div className="flex flex-wrap gap-2">
+          <button className="btn-primary text-xs" onClick={runDailyNow} disabled={dailyRunning}>
+            {dailyRunning ? <Loader2 size={14} className="animate-spin" /> : <Play size={14} />} Run autopilot now
+          </button>
+          <button className="btn-ghost text-xs" onClick={findChatId}>Find my Telegram chat id</button>
+        </div>
+        {daily && (
+          <div className="rounded-lg border border-slate-800 p-3">
+            <div className="text-xs text-slate-500">{daily.sent ? "Sent to your Telegram ✓" : "Not sent: set TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID to get this on your phone."}</div>
+            <pre className="mt-2 whitespace-pre-wrap text-sm text-slate-200">{daily.digest}</pre>
+          </div>
+        )}
+        {chats && (
+          <p className="text-xs text-slate-300">
+            {chats.length ? chats.map((c) => `${c.name}: TELEGRAM_CHAT_ID=${c.chat_id}`).join(" · ") : "No chats yet: send \"hi\" to your bot in Telegram, then click again."}
+          </p>
+        )}
       </div>
 
       <div className="card space-y-3">

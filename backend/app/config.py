@@ -45,6 +45,13 @@ class Settings(BaseSettings):
     # Gmail for the inbox reader agent (read-only). Use a Google App Password, not your password.
     gmail_address: str = ""
     gmail_app_password: str = ""
+    # Daily autopilot: run the morning agents at this India time (HH:MM), empty = off.
+    daily_run_at: str = ""
+    # Telegram bot for the daily digest on your phone (from @BotFather), and your chat id.
+    telegram_bot_token: str = ""
+    telegram_chat_id: str = ""
+    # Public address of the site, used for links in the digest.
+    public_url: str = ""
 
     # Comma-separated list of browser origins allowed to call the API directly.
     cors_origins: str = "http://localhost:3000"
