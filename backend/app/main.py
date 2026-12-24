@@ -374,8 +374,11 @@ async def copilot_resume(req: CopilotResumeRequest) -> StreamingResponse:
     return sse_response("Job Copilot (approval)", copilot_events(resume, req.thread_id))
 
 
+MIN_JD_CHARS = 150  # shorter text is a title or a placeholder, not a job description
+
+
 class BatchJob(BaseModel):
-    jd: str = Field(min_length=20, max_length=20000)
+    jd: str = Field(min_length=MIN_JD_CHARS, max_length=20000)
     link: str = Field(default="", max_length=1000)
 
 

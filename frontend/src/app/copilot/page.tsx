@@ -40,6 +40,7 @@ const PRESETS = [
 ];
 const KEY_STORAGE = "copilotKey";
 const today = () => new Date().toISOString().slice(0, 10);
+const MIN_JD_CHARS = 150; // same limit as the API: shorter text is not a real JD
 
 export default function JobCopilot() {
   const [key, setKey] = useState("");
@@ -158,12 +159,12 @@ export default function JobCopilot() {
     return text
       .split(/^\s*-{3,}\s*$/m)
       .map((block) => block.trim())
-      .filter((block) => block.length >= 20)
-      .slice(0, 15)
       .map((block) => {
         const [first, ...rest] = block.split("\n");
         return /^https?:\/\//i.test(first.trim()) ? { link: first.trim(), jd: rest.join("\n").trim() } : { link: "", jd: block };
-      });
+      })
+      .filter((job) => job.jd.length >= MIN_JD_CHARS && !/^\(paste .* here\)$/i.test(job.jd))
+      .slice(0, 15);
   }
 
   async function runBulk() {
@@ -244,7 +245,7 @@ export default function JobCopilot() {
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <p className="label">Project 3 · multi-agent</p>
-          <h1 className="mt-1 text-2xl font-bold text-white">Job Copilot: a supervisor and 5 specialist agents</h1>
+          <h1 className="mt-1 text-2xl font-bold text-white">Job Copilot: a supervisor and 6 specialist agents</h1>
           <p className="mt-1 max-w-3xl text-sm text-slate-400">
             The supervisor plans which agents a task needs, sends work to each one, and re-plans from their results. A low match score skips the prep, and every recruiter message waits for your approval.
           </p>
@@ -444,7 +445,7 @@ export default function JobCopilot() {
       <div className="card space-y-3">
         <div className="flex items-center gap-2 font-semibold text-white"><Layers size={16} /> Bulk score (up to 15 jobs)</div>
         <p className="text-sm text-slate-400">
-          Paste jobs separated by a line with <code>---</code>. Put the job link on the first line of each, and the full JD under it. Every job is scored and saved; open the best ones from the pipeline.
+          Paste jobs separated by a line with <code>---</code>. Put the job link on the first line of each, and the full JD text under it (the app cannot open links itself). Jobs with less than {MIN_JD_CHARS} characters of JD are ignored. Every job is scored and saved; open the best ones from the pipeline.
         </p>
         <textarea className="input h-40 resize-y font-mono text-xs" value={bulkText} onChange={(e) => setBulkText(e.target.value)}
           placeholder={"https://to.indeed.com/...\nAI/ML Engineer – AppZen, Pune. 3–5 years, LangGraph, RAG...\n---\nhttps://www.naukri.com/job-listings-...\nGenAI Engineer – ..."} />

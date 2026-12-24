@@ -219,7 +219,8 @@ def test_bulk_scoring_saves_ranked_jobs(monkeypatch, tmp_path):
                                {**ANALYSIS, "company": "Bad Fit", "match_score": 20, "verdict": "skip"}])
     monkeypatch.setattr(main, "BATCH_CONCURRENCY", 1)  # fake LLM replies in order
 
-    body = {"jobs": [{"jd": JD, "link": "https://to.indeed.com/abc"}, {"jd": JD + " Java only.", "link": "javascript:alert(1)"}]}
+    long_jd = JD + " Build agents, RAG pipelines and FastAPI services; deploy with Docker on AWS."
+    body = {"jobs": [{"jd": long_jd, "link": "https://to.indeed.com/abc"}, {"jd": long_jd + " Java only.", "link": "javascript:alert(1)"}]}
     res = TestClient(main.app).post("/copilot/batch", json=body, headers={"x-copilot-key": "k"})
     events = [json.loads(line[5:]) for line in res.text.splitlines() if line.startswith("data:")]
     scored = [e["result"] for e in events if e["type"] == "scored"]
@@ -228,3 +229,15 @@ def test_bulk_scoring_saves_ranked_jobs(monkeypatch, tmp_path):
     jobs = {j["company"]: j for j in store.list_jobs(db)}
     assert jobs["Good Co"]["status"] == "saved" and jobs["Good Co"]["link"] == "https://to.indeed.com/abc"
     assert jobs["Bad Fit"]["status"] == "skipped" and jobs["Bad Fit"]["link"] == ""  # unsafe link dropped
+
+
+def test_bulk_rejects_placeholder_text(monkeypatch):
+    from fastapi.testclient import TestClient
+
+    import app.main as main
+    from app.config import Settings
+
+    monkeypatch.setattr(main, "get_settings", lambda: Settings(copilot_key="k"))
+    body = {"jobs": [{"jd": "(paste the AppZen JD here)", "link": "https://to.indeed.com/x"}]}
+    res = TestClient(main.app).post("/copilot/batch", json=body, headers={"x-copilot-key": "k"})
+    assert res.status_code == 422
