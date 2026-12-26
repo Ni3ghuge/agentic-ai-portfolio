@@ -14,7 +14,7 @@ from typing import Literal
 
 from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import StreamingResponse
+from fastapi.responses import Response, StreamingResponse
 from langgraph.types import Command
 from pydantic import BaseModel, Field
 
@@ -32,7 +32,9 @@ from app.guardrails import check_input, mask_personal_data, matching_rule
 from app.lab.experiment import run_experiment, run_faithfulness
 from app.lab.search import LabConfig
 from app.llm import LLMNotConfigured, llm_status, retry_rate_limit
-from app.monitor import record_request, report
+from app.monitor import LLMCall, record_request, report
+from app.multimodal import pipeline as mm
+from app.multimodal.options import INDEX_SUPPORT, MMConfig, unavailable
 from app.rag.chunking import chunk_document
 from app.rag.loaders import UnsupportedFile, load_text
 from app.rag.pipeline import rag_events
@@ -273,6 +275,86 @@ async def lab_run(cfg: LabConfig) -> StreamingResponse:
 @app.post("/lab/faithfulness")
 async def lab_faithfulness(cfg: LabConfig) -> StreamingResponse:
     return sse_response("Experiment Lab: faithfulness", run_faithfulness(cfg))
+
+
+# ---------------------------------------------------------------- Multimodal RAG Lab
+MM_CONCURRENCY = asyncio.Semaphore(2)  # parsing, OCR and embedding are CPU work on a small server
+_mm_board_task: asyncio.Task | None = None
+
+
+class MultimodalRunRequest(BaseModel):
+    doc_id: str = Field(min_length=1, max_length=40)
+    question: str = Field(min_length=2, max_length=500)
+    config: MMConfig
+
+
+@app.get("/multimodal/docs")
+def multimodal_docs() -> dict:
+    return {"docs": mm.documents()}
+
+
+@app.get("/multimodal/options")
+def multimodal_options() -> dict:
+    """Which choices can run on this server, and why the others cannot (no key, not connected yet, too heavy)."""
+    return {"unavailable": unavailable(), "index_support": INDEX_SUPPORT, "vision_model": get_settings().mm_vision_model}
+
+
+@app.post("/multimodal/run")
+async def multimodal_run(req: MultimodalRunRequest) -> dict:
+    question, _ = mask_personal_data(req.question)
+    if rule := matching_rule(question):
+        raise HTTPException(400, f"Blocked by the guardrails: {rule}")
+    with record_request("Multimodal RAG") as record:
+        try:
+            async with MM_CONCURRENCY:
+                result = await asyncio.to_thread(mm.run, req.doc_id, question, req.config)
+        except mm.PipelineError as exc:
+            record.status = "error"
+            raise HTTPException(400, str(exc)) from exc
+        # The lab calls models directly (not through LangChain), so its usage is added here for /monitor.
+        model_ms = sum(s["ms"] for s in result["steps"] if s["name"] in ("Generate", "Judge"))
+        record.calls.append(LLMCall(f"multimodal: {req.config.generator}", model_ms, result["usage"]["input"], result["usage"]["output"], result["cost"]))
+        record.status = "ok"
+        return result
+
+
+@app.post("/multimodal/upload")
+async def multimodal_upload(file: UploadFile = File(...)) -> dict:
+    name = Path(file.filename or "upload.pdf").name
+    if not name.lower().endswith((".pdf", ".png", ".jpg", ".jpeg")):
+        raise HTTPException(400, "Use a PDF, PNG or JPG file.")
+    content = await file.read()
+    if len(content) > MAX_UPLOAD_BYTES:
+        raise HTTPException(413, "File too large (max 10 MB)")
+    try:
+        return await asyncio.to_thread(mm.add_upload, name, content)
+    except mm.PipelineError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    except Exception as exc:  # a broken or encrypted PDF
+        raise HTTPException(400, f"Could not open this file: {type(exc).__name__}") from exc
+
+
+@app.get("/multimodal/image/{doc_id}/{key}")
+def multimodal_image(doc_id: str, key: str) -> Response:
+    data = mm.doc_image(doc_id, key)
+    if data is None:
+        raise HTTPException(404, "Image not found (run the document first)")
+    return Response(data, media_type="image/png", headers={"Cache-Control": "max-age=86400"})
+
+
+@app.get("/multimodal/leaderboard")
+async def multimodal_leaderboard() -> dict:
+    """Ready results, or start computing them in the background (about a minute) and say so."""
+    global _mm_board_task
+    if saved := await asyncio.to_thread(mm.cached_leaderboard):
+        return {"status": "ready", **saved}
+    if _mm_board_task is None or _mm_board_task.done():
+        if _mm_board_task is not None and _mm_board_task.exception():
+            error = _mm_board_task.exception()
+            _mm_board_task = None
+            return {"status": "error", "message": f"{type(error).__name__}: {error}"}
+        _mm_board_task = asyncio.create_task(asyncio.to_thread(mm.leaderboard))
+    return {"status": "computing"}
 
 
 # ---------------------------------------------------------------- Guardrails and monitoring
