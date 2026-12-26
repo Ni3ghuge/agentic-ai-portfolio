@@ -2,13 +2,14 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Activity, BookOpen, Bot, BriefcaseBusiness, FileSearch, FlaskConical, GitBranch, LayoutDashboard, ListChecks, ShieldCheck, Wrench } from "lucide-react";
+import { Activity, BookOpen, Bot, BriefcaseBusiness, FileSearch, FlaskConical, GitBranch, Images, LayoutDashboard, ListChecks, ShieldCheck, Wrench } from "lucide-react";
 import HealthBadge from "./HealthBadge";
 
 const NAV = [
   { href: "/", label: "Overview", icon: LayoutDashboard },
   { href: "/rag", label: "RAG Lab", icon: FileSearch },
   { href: "/lab", label: "Experiment Lab", icon: FlaskConical },
+  { href: "/multimodal", label: "Multimodal RAG", icon: Images },
   { href: "/agent", label: "Agent Studio", icon: Bot },
   { href: "/tools", label: "Tool Calling", icon: Wrench },
   { href: "/copilot", label: "Job Copilot", icon: BriefcaseBusiness },
