@@ -53,6 +53,13 @@ class Settings(BaseSettings):
     # Public address of the site, used for links in the digest.
     public_url: str = ""
 
+    # Multimodal RAG Lab. The vision model reads charts, diagrams and scanned pages (Groq, free tier).
+    mm_vision_model: str = "qwen/qwen3.8-27b"
+    gemini_api_key: str = ""
+    gemini_model: str = "gemini-flash-latest"
+    # Big local models (CLIP, nomic, bge-reranker) need ~0.5-1 GB RAM each: off on the 2 GB server.
+    mm_allow_heavy: bool = False
+
     # Comma-separated list of browser origins allowed to call the API directly.
     cors_origins: str = "http://localhost:3000"
 

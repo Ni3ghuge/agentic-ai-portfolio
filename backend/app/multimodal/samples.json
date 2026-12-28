@@ -1,0 +1,28 @@
+{
+  "docs": [
+    {"id": "sales", "name": "Quarterly sales report", "file": "sales.pdf", "has": "3 charts · 2 tables"},
+    {"id": "invoice", "name": "Supplier invoice (scanned)", "file": "invoice.pdf", "has": "scanned page · table"},
+    {"id": "paper", "name": "Research paper: attention models", "file": "paper.pdf", "has": "1 diagram · 1 table"}
+  ],
+  "_comment": "answer: groups of alternatives; every group must appear in the answer (lowercase, commas removed). evidence: the page and the kind of chunk that holds the answer.",
+  "questions": [
+    {"id": "s1", "doc": "sales", "q": "Which quarter had the highest revenue growth, and by how much?", "answer": [["q3"], ["18"]], "evidence": {"page": 2, "kinds": ["image"]}},
+    {"id": "s2", "doc": "sales", "q": "What was the online share of sales in March?", "answer": [["31"]], "evidence": {"page": 5, "kinds": ["image"]}},
+    {"id": "s3", "doc": "sales", "q": "Which product category has the largest share of revenue?", "answer": [["electronics"], ["41"]], "evidence": {"page": 6, "kinds": ["image"]}},
+    {"id": "s4", "doc": "sales", "q": "What was revenue in Q4 in rupees crore?", "answer": [["43"]], "evidence": {"page": 3, "kinds": ["table"]}},
+    {"id": "s5", "doc": "sales", "q": "What was the average order value in Q2?", "answer": [["669"]], "evidence": {"page": 3, "kinds": ["table"]}},
+    {"id": "s6", "doc": "sales", "q": "Which region has the biggest share of revenue?", "answer": [["west"], ["34"]], "evidence": {"page": 4, "kinds": ["table"]}},
+    {"id": "s7", "doc": "sales", "q": "What was full-year revenue for FY2026?", "answer": [["144.6"]], "evidence": {"page": 1, "kinds": ["text"]}},
+    {"id": "s8", "doc": "sales", "q": "Why did gross margin improve?", "answer": [["supplier"]], "evidence": {"page": 1, "kinds": ["text"]}},
+    {"id": "i1", "doc": "invoice", "q": "What is the total amount due including GST, and when is it due?", "answer": [["99710"], ["12 dec", "december 12", "12/12/2026", "2026-12-12"]], "evidence": {"page": 1, "kinds": ["text", "table", "image"]}},
+    {"id": "i2", "doc": "invoice", "q": "What is the invoice number?", "answer": [["inv-2026-0417"]], "evidence": {"page": 1, "kinds": ["text", "table", "image"]}},
+    {"id": "i3", "doc": "invoice", "q": "How many corrugated boxes were billed?", "answer": [["2000"]], "evidence": {"page": 1, "kinds": ["text", "table", "image"]}},
+    {"id": "i4", "doc": "invoice", "q": "What is the late payment fee?", "answer": [["1.5%"]], "evidence": {"page": 2, "kinds": ["text"]}},
+    {"id": "p1", "doc": "paper", "q": "What does the architecture diagram show between the encoder and the decoder?", "answer": [["cross-attention", "cross attention"], ["key"]], "evidence": {"page": 2, "kinds": ["image"]}},
+    {"id": "p2", "doc": "paper", "q": "How many slots does the memory bank have?", "answer": [["512"]], "evidence": {"page": 2, "kinds": ["image"]}},
+    {"id": "p3", "doc": "paper", "q": "Which model has the highest accuracy, and what is it?", "answer": [["can-base"], ["79.3"]], "evidence": {"page": 3, "kinds": ["table"]}},
+    {"id": "p4", "doc": "paper", "q": "How many parameters does CAN-small have?", "answer": [["60m", "60 million"]], "evidence": {"page": 3, "kinds": ["table"]}},
+    {"id": "p5", "doc": "paper", "q": "How long can a document be for CAN on one GPU?", "answer": [["16000", "16k"]], "evidence": {"page": 1, "kinds": ["text"]}},
+    {"id": "p6", "doc": "paper", "q": "What are the limitations of CAN?", "answer": [["english"]], "evidence": {"page": 3, "kinds": ["text"]}}
+  ]
+}

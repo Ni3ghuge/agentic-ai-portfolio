@@ -48,9 +48,9 @@ export const PARSING: Option[] = [
 ];
 
 export const IMAGES: Option[] = [
-  { value: "caption", label: "Caption with a vision LLM", why: "Each chart or photo becomes a text description, so normal text search can find it.", runs: "api" },
+  { value: "caption", label: "Caption with a vision LLM", why: "Qwen3.8 on Groq describes each chart or photo with its numbers, so normal search can find it. Cached per image.", runs: "api" },
   { value: "ocr", label: "OCR text only", why: "Keeps only the words printed in the image. Cheap, but a bar chart's trend is lost.", runs: "local" },
-  { value: "clip", label: "CLIP image embedding", why: "Stores the image itself as a vector, so a question or an image can find it directly.", runs: "local" },
+  { value: "clip", label: "CLIP image embedding", why: "Stores the image itself as a vector, so a question or an image can find it directly.", runs: "local", heavy: true },
   { value: "ignore", label: "Ignore images", why: "Text-only baseline: shows how many answers are missed without images.", runs: "local" },
 ];
 
@@ -71,7 +71,7 @@ export const EMBEDDING: Option[] = [
   { value: "bge-base", label: "bge-base-en-v1.5 (768)", why: "Usually more accurate, slower, double the storage.", runs: "local", heavy: true },
   { value: "minilm", label: "all-MiniLM-L6-v2 (384)", why: "Very small and popular. A good speed baseline.", runs: "local" },
   { value: "nomic", label: "nomic-embed-text (768)", why: "Long input (8k tokens), strong on retrieval benchmarks.", runs: "local", heavy: true },
-  { value: "e5-multi", label: "multilingual-e5-small (384)", why: "Hindi, Marathi and 90+ languages in the same vector space.", runs: "local" },
+  { value: "multi-minilm", label: "paraphrase-multilingual-MiniLM-L12-v2 (384)", why: "Hindi, Marathi and 50+ languages in the same vector space.", runs: "local", heavy: true },
   { value: "openai-3-small", label: "OpenAI text-embedding-3-small (1536)", why: "Managed API, strong quality, small cost per token.", runs: "key", key: "OPENAI_API_KEY" },
   { value: "gemini", label: "Gemini text-embedding", why: "Google's managed embeddings, generous free tier.", runs: "key", key: "GEMINI_API_KEY" },
   { value: "azure-3-small", label: "Azure OpenAI text-embedding-3-small", why: "Same model as OpenAI, inside your Azure tenant: data stays in your region.", runs: "key", key: AZURE, cloud: "azure" },
@@ -152,9 +152,9 @@ export const RERANKER: Option[] = [
 ];
 
 export const GENERATOR: Option[] = [
-  { value: "groq-scout", label: "Llama 4 Scout (Groq) · vision", why: "Reads images and text, very fast on Groq. Good default.", runs: "api" },
-  { value: "groq-maverick", label: "Llama 4 Maverick (Groq) · vision", why: "Bigger Llama 4 with vision, better reasoning, a little slower.", runs: "api" },
+  { value: "groq-qwen", label: "Qwen3.8 27B (Groq) · vision", why: "Reads charts, diagrams and scans as pictures, fast on Groq. The default answer model.", runs: "api" },
   { value: "groq-oss", label: "gpt-oss-120b (Groq) · text only", why: "Strong text model. Sees captions and tables, not the images themselves.", runs: "api" },
+  { value: "groq-oss-20b", label: "gpt-oss-20b (Groq) · text only", why: "Smaller, faster and cheaper text model.", runs: "api" },
   { value: "gpt-4o-mini", label: "GPT-4o mini (OpenAI) · vision", why: "Cheap, reliable multimodal model.", runs: "key", key: "OPENAI_API_KEY" },
   { value: "gpt-4.1-mini", label: "GPT-4.1 mini (OpenAI) · vision", why: "Newer OpenAI small model, better at long context and instructions.", runs: "key", key: "OPENAI_API_KEY" },
   { value: "gemini-flash", label: "Gemini Flash (Google) · vision", why: "Fast, long context, strong on charts and documents.", runs: "key", key: "GEMINI_API_KEY" },
@@ -167,7 +167,7 @@ export const GENERATOR: Option[] = [
   { value: "bedrock-llama-4", label: "Llama 4 Scout (AWS Bedrock) · vision", why: "Open Llama 4 managed by AWS, no GPU to run.", runs: "key", key: AWS, cloud: "aws" },
 ];
 
-export const JUDGE: Option[] = GENERATOR.filter((g) => g.value !== "groq-scout").map((g) => ({ ...g, why: "Grades faithfulness: is every claim supported by the retrieved text, table or image?" }));
+export const JUDGE: Option[] = GENERATOR.map((g) => ({ ...g, why: "Grades faithfulness: is every claim supported by the retrieved text, table or image?" }));
 
 export const TYPES = [
   { value: "text", label: "Text" },
@@ -192,7 +192,7 @@ export const DEFAULTS: MMConfig = {
   reranker: "minilm",
   candidates: 20,
   top_k: 5,
-  generator: "groq-scout",
+  generator: "groq-qwen",
   judge: "groq-oss",
   types: ["text", "table", "image"],
 };
@@ -222,11 +222,35 @@ export const PRESETS: { label: string; cfg: MMConfig }[] = [
   },
 ];
 
-export const SAMPLE_DOCS = [
-  { id: "sales", name: "Quarterly sales report", pages: 6, has: "4 charts · 3 tables", question: "Which quarter had the highest revenue growth, and by how much?" },
-  { id: "invoice", name: "Supplier invoice (scanned)", pages: 2, has: "1 table · scanned image", question: "What is the total amount due including GST, and when is it due?" },
-  { id: "paper", name: "Research paper: attention models", pages: 9, has: "5 diagrams · 2 tables", question: "What does the architecture diagram show between the encoder and the decoder?" },
-];
+/** A document from GET /multimodal/docs (samples) or POST /multimodal/upload. */
+export type MMDoc = { id: string; name: string; pages: number; has?: string; question?: string; questions?: string[] };
+
+/** What POST /multimodal/run returns. */
+export type Hit = { type: "text" | "table" | "image"; page: number; heading: string; score: number; text: string; parser: string; image: string | null };
+export type Step = { name: string; ms: number; cached: boolean; first_ms?: number };
+export type RunResult = {
+  answer: string;
+  correct: boolean | null;
+  evidence_rank: number | null;
+  has_key: boolean;
+  hits: Hit[];
+  steps: Step[];
+  tokens: number;
+  cost: number;
+  faithfulness: number | null;
+  claims: { claim: string; supported: boolean }[];
+  rewrites: string[];
+  ann_recall: number | null;
+  index: { chunks: number; by_kind: Record<string, number>; avg_words: number; dim: number };
+  vision: { calls: number; cached: number };
+  notes: string[];
+};
+
+/** GET /multimodal/options: setting -> {value: reason it cannot run here}. */
+export type Availability = { unavailable: Record<string, Record<string, string>>; vision_model: string };
+
+export type BoardRow = { setup: string; recall?: number; mrr?: number; ms?: number; chunks?: number; skipped?: string; config?: MMConfig };
+export type Board = { status: "ready" | "computing" | "error"; rows?: BoardRow[]; questions?: number; top_k?: number; computed_at?: string; message?: string };
 
 const pick = (options: Option[], value: string) => options.find((o) => o.value === value);
 
