@@ -357,7 +357,8 @@ export default function MultimodalLab() {
   const [off, setOff] = useState<Off>({});
   const [results, setResults] = useState<{ a: Outcome; b?: Outcome; doc: string; cfgA: MMConfig; cfgB: MMConfig } | null>(null);
   const [copied, setCopied] = useState(false);
-  const [upload, setUpload] = useState<{ busy?: boolean; error?: string }>({});
+  const [upload, setUpload] = useState<{ busy?: boolean; error?: string; file?: File }>({});
+  const [range, setRange] = useState({ from: "", to: "" }); // pick up to 12 pages of a long PDF
   const [loadError, setLoadError] = useState("");
 
   useEffect(() => {
@@ -397,10 +398,12 @@ export default function MultimodalLab() {
 
   async function onUpload(file: File | undefined) {
     if (!file) return;
-    setUpload({ busy: true });
+    setUpload({ busy: true, file });
     try {
       const form = new FormData();
       form.append("file", file);
+      if (range.from) form.append("page_from", range.from);
+      if (range.to) form.append("page_to", range.to);
       const res = await fetch(`${API}/multimodal/upload`, { method: "POST", body: form });
       const data = await res.json();
       if (!res.ok) throw new Error(data.detail ?? res.statusText);
@@ -411,7 +414,7 @@ export default function MultimodalLab() {
       setResults(null);
       setUpload({});
     } catch (e) {
-      setUpload({ error: e instanceof Error ? e.message : String(e) });
+      setUpload({ error: e instanceof Error ? e.message : String(e), file });
     }
   }
 
@@ -453,9 +456,23 @@ export default function MultimodalLab() {
           <label htmlFor="upload" className="flex cursor-pointer flex-col justify-center rounded-xl border border-dashed border-slate-700 p-3 text-xs text-slate-500 hover:border-slate-500">
             {upload.busy ? <Loader2 size={18} className="animate-spin" /> : <Upload size={18} />}
             <span className="mt-2 text-sm text-slate-300">Upload your PDF or image</span>
-            PDF, PNG or JPG, up to 10 MB and 12 pages. Kept in memory only.
-            <input id="upload" type="file" accept=".pdf,image/png,image/jpeg" className="sr-only" onChange={(e) => onUpload(e.target.files?.[0])} />
+            PDF, PNG or JPG, up to 10 MB. Long PDFs: pick up to 12 pages below. Kept in memory only.
+            <input id="upload" type="file" accept=".pdf,image/png,image/jpeg" className="sr-only" onChange={(e) => { onUpload(e.target.files?.[0]); e.target.value = ""; }} />
           </label>
+        </div>
+        <div className="flex flex-wrap items-end gap-2 text-xs text-slate-400">
+          <label htmlFor="page-from">Pages from
+            <input id="page-from" type="number" min={1} inputMode="numeric" className="input mt-1 w-24" placeholder="1" value={range.from} onChange={(e) => setRange((r) => ({ ...r, from: e.target.value }))} />
+          </label>
+          <label htmlFor="page-to">to
+            <input id="page-to" type="number" min={1} inputMode="numeric" className="input mt-1 w-24" placeholder="12" value={range.to} onChange={(e) => setRange((r) => ({ ...r, to: e.target.value }))} />
+          </label>
+          <span className="pb-2">Use this for a long book or notes: one chapter at a time. Page numbers in the answers stay those of your file.</span>
+          {upload.error && upload.file && (
+            <button className="btn-ghost px-2.5 py-1.5 text-xs" disabled={upload.busy} onClick={() => onUpload(upload.file)}>
+              <Upload size={14} /> Upload {upload.file.name} again with these pages
+            </button>
+          )}
         </div>
         {upload.error && <p className="text-sm text-rose-300">{upload.error}</p>}
         {current?.questions && (

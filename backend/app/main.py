@@ -319,7 +319,11 @@ async def multimodal_run(req: MultimodalRunRequest) -> dict:
 
 
 @app.post("/multimodal/upload")
-async def multimodal_upload(file: UploadFile = File(...)) -> dict:
+async def multimodal_upload(
+    file: UploadFile = File(...),
+    page_from: int | None = Form(None, ge=1),
+    page_to: int | None = Form(None, ge=1),
+) -> dict:
     name = Path(file.filename or "upload.pdf").name
     if not name.lower().endswith((".pdf", ".png", ".jpg", ".jpeg")):
         raise HTTPException(400, "Use a PDF, PNG or JPG file.")
@@ -327,7 +331,7 @@ async def multimodal_upload(file: UploadFile = File(...)) -> dict:
     if len(content) > MAX_UPLOAD_BYTES:
         raise HTTPException(413, "File too large (max 10 MB)")
     try:
-        return await asyncio.to_thread(mm.add_upload, name, content)
+        return await asyncio.to_thread(mm.add_upload, name, content, page_from, page_to)
     except mm.PipelineError as exc:
         raise HTTPException(400, str(exc)) from exc
     except Exception as exc:  # a broken or encrypted PDF

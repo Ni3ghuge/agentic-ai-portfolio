@@ -82,18 +82,44 @@ def documents() -> list[dict]:
     return out
 
 
-def add_upload(filename: str, content: bytes) -> dict:
+_page_offsets: dict[str, int] = {}  # upload id -> pages skipped before the chosen range
+
+
+def add_upload(filename: str, content: bytes, page_from: int | None = None, page_to: int | None = None) -> dict:
+    """Keep an upload in memory. A long PDF is cut to the chosen pages (at most MAX_UPLOAD_PAGES), so a
+    500-page book can still be studied a chapter at a time on a small server."""
     import pymupdf
 
     from app.multimodal.parse import sha
 
-    pdf = to_pdf(filename, content)
-    pages = pymupdf.open(stream=pdf, filetype="pdf").page_count
-    if pages > MAX_UPLOAD_PAGES:
-        raise PipelineError(f"Up to {MAX_UPLOAD_PAGES} pages, please: this file has {pages}.")
+    doc = pymupdf.open(stream=to_pdf(filename, content), filetype="pdf")
+    total = doc.page_count
+    if page_from is None and page_to is None:
+        if total > MAX_UPLOAD_PAGES:
+            raise PipelineError(
+                f"This file has {total} pages. Choose up to {MAX_UPLOAD_PAGES} of them in 'Pages from / to' "
+                f"(for example 1 to {MAX_UPLOAD_PAGES}) and upload again."
+            )
+        page_from, page_to = 1, total
+    page_from = page_from or 1
+    page_to = min(page_to or page_from + MAX_UPLOAD_PAGES - 1, total)
+    if not 1 <= page_from <= page_to:
+        raise PipelineError(f"Pages must be between 1 and {total}, and 'from' must not be after 'to'.")
+    if page_to - page_from + 1 > MAX_UPLOAD_PAGES:
+        raise PipelineError(f"Up to {MAX_UPLOAD_PAGES} pages at a time: {page_from} to {page_to} is {page_to - page_from + 1}.")
+    if (page_from, page_to) != (1, total):
+        doc.select(list(range(page_from - 1, page_to)))
+    pdf = doc.tobytes(garbage=3, deflate=True)
+    name = Path(filename).name if (page_from, page_to) == (1, total) else f"{Path(filename).name} (pages {page_from}-{page_to})"
     doc_id = f"up-{sha(pdf)[:12]}"
-    _uploads.put(doc_id, (Path(filename).name, pdf))
-    return {"id": doc_id, "name": Path(filename).name, "pages": pages}
+    _uploads.put(doc_id, (name, pdf))
+    _page_offsets[doc_id] = page_from - 1
+    return {"id": doc_id, "name": name, "pages": page_to - page_from + 1, "total_pages": total, "first_page": page_from}
+
+
+def page_offset(doc_id: str) -> int:
+    """Uploads cut to a page range show the page numbers of the original file."""
+    return _page_offsets.get(doc_id, 0)
 
 
 def doc_bytes(doc_id: str) -> tuple[str, bytes]:
@@ -443,7 +469,7 @@ def run(doc_id: str, question: str, cfg: MMConfig) -> dict:
         "evidence_rank": rank,
         "has_key": key is not None,
         "hits": [
-            {"type": b.chunks[i].kind, "page": b.chunks[i].page, "heading": b.chunks[i].heading, "score": round(s, 3),
+            {"type": b.chunks[i].kind, "page": b.chunks[i].page + page_offset(doc_id), "heading": b.chunks[i].heading, "score": round(s, 3),
              "text": (b.chunks[i].text or "(image only: found by its CLIP vector)")[:700], "parser": b.chunks[i].parser,
              "image": b.chunks[i].images[0] if b.chunks[i].images else None}
             for i, s in zip(r.order, r.scores)
