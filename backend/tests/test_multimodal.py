@@ -158,6 +158,24 @@ def test_multimodal_setup_sends_the_chart_to_the_vision_model(fake_models):
     assert result["tokens"] > 0 and result["cost"] > 0
 
 
+def test_long_pdf_upload_takes_a_page_range():
+    import pymupdf
+
+    doc = pymupdf.open()
+    for n in range(1, 31):
+        doc.new_page().insert_text((72, 72), f"This is page {n} of the book.")
+    book = doc.tobytes()
+    with pytest.raises(pipeline.PipelineError, match="30 pages"):
+        pipeline.add_upload("book.pdf", book)
+    with pytest.raises(pipeline.PipelineError, match="Up to 12"):
+        pipeline.add_upload("book.pdf", book, 1, 20)
+    up = pipeline.add_upload("book.pdf", book, 21, 24)
+    assert up["pages"] == 4 and up["total_pages"] == 30 and "pages 21-24" in up["name"]
+    _, pdf = pipeline.doc_bytes(up["id"])
+    assert "page 21 of" in pymupdf.open(stream=pdf, filetype="pdf")[0].get_text()
+    assert pipeline.page_offset(up["id"]) == 20  # answers cite page 21, not page 1
+
+
 def test_answer_key_matching():
     key = pipeline.answer_key("invoice", "what is the total amount due including GST, and when is it due?")
     assert key and pipeline.is_correct("Rs 99,710, due on 12 Dec 2026.", key)
